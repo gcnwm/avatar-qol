@@ -244,3 +244,5 @@ Menumirror=Mirror pose
 MenuposeSpace=Pose origin
 Menuvolume=Volume
 DeepHint=Also syncs fingers, motion, and playback state. Syncs pose FX as well when the FX layer is generated.
+CollectionDamaged=The Pose Library is damaged and cannot be read. Restore from a backup or save as a new file.
+CollectionWrite=Unable to write to the Pose Library. Check write permissions for the folder and file.

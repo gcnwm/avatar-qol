@@ -51,6 +51,29 @@ namespace Gcnwm.Tests
         }
 
         [Test]
+        public void RejectBrokenOrReadOnlyCollection()
+        {
+            ui.Receive(new Object[]{Clip("Keep")},null,false);
+            var file=path+"/Library.asset";
+            var asset=PoseCollection.Save(library,file,library.data.categories,Array.Empty<string>());
+            var info=new System.IO.FileInfo(file);
+            var bytes=System.IO.File.ReadAllBytes(file);
+            var before=EditorJsonUtility.ToJson(library);
+            try
+            {
+                info.IsReadOnly=true;
+                var denied=Assert.Throws<System.IO.IOException>(()=>PoseCollection.Save(library,file,library.data.categories,Array.Empty<string>()));
+                Assert.AreEqual(AplText.Get("CollectionWrite"),denied.Message);
+            }
+            finally { info.IsReadOnly=false; }
+            asset.required.Add("broken");
+            var bad=Assert.Throws<System.IO.InvalidDataException>(()=>new CollectionPlan(library,asset,CollectionPlan.Method.Merge));
+            Assert.AreEqual(AplText.Get("CollectionDamaged"),bad.Message);
+            Assert.AreEqual(before,EditorJsonUtility.ToJson(library));
+            CollectionAssert.AreEqual(bytes,System.IO.File.ReadAllBytes(file));
+        }
+
+        [Test]
         public void ImportAndSync()
         {
             var ten=Clip("站姿/Pose10");

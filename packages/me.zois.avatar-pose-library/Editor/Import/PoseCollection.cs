@@ -2,6 +2,7 @@ using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 using com.hhotatea.avatar_pose_library.component;
@@ -17,9 +18,15 @@ namespace Gcnwm.AplFolderImport
         public List<string> options=new();
         public List<string> required=new();
 
+        internal bool Damaged => snapshot?.categories == null || options == null || required == null ||
+            snapshot.categories.Any(g => g?.poses == null || g.poses.Any(p => p == null)) ||
+            required.Any(k => string.IsNullOrEmpty(k) || k.Split('/').Length != 2 ||
+                typeof(PoseEntry).GetField(k.Split('/')[1]) == null);
+
         internal void Check()
         {
             if(format!=Current) throw new InvalidOperationException(AplText.Get("PoseCollection1", format, Current));
+            if (Damaged) throw new InvalidDataException(AplText.Get("CollectionDamaged"));
         }
 
         internal static readonly string[] Allowed={
@@ -64,7 +71,21 @@ namespace Gcnwm.AplFolderImport
         {
             var target=AssetDatabase.LoadAssetAtPath<PoseCollection>(path);
             if(target) target.Check();
-            else if(AssetDatabase.LoadMainAssetAtPath(path)) throw new InvalidOperationException(AplText.Get("PoseCollection2"));
+            else if(File.Exists(path) || AssetDatabase.LoadMainAssetAtPath(path))
+                throw new InvalidDataException(AplText.Get("CollectionDamaged"));
+            if (File.Exists(path) && new FileInfo(path).IsReadOnly)
+                throw new IOException(AplText.Get("CollectionWrite"));
+            var probe = Path.Combine(Path.GetDirectoryName(path), ".apl-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                using var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.Write,
+                    FileShare.None, 1, FileOptions.DeleteOnClose);
+                stream.WriteByte(0);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                throw new IOException(AplText.Get("CollectionWrite"), error);
+            }
             var selected=selection.ToHashSet();
             if(!selected.Any()) throw new InvalidOperationException(AplText.Get("PoseCollection3"));
             var options=fields.Intersect(Allowed).ToList();
@@ -109,6 +130,11 @@ namespace Gcnwm.AplFolderImport
             if(asset.format!=PoseCollection.Current)
             {
                 EditorGUILayout.HelpBox(AplText.Get("PoseCollection5", asset.format),MessageType.Warning);
+                return;
+            }
+            if(asset.Damaged)
+            {
+                EditorGUILayout.HelpBox(AplText.Get("CollectionDamaged"),MessageType.Error);
                 return;
             }
             var groups=asset.snapshot.categories;

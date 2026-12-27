@@ -79,8 +79,9 @@ $backup = Read-Host '升级前备份编号'
 
 ## 兼容性
 
-在 Unity 2022.3.22f1 的合成人形角色上，AAO 1.9.26、lilToon 2.4.1、Floor Adjuster 1.1.2 和 NDMF Mesh Simplifier 0.3.0 分别测试时，预览与同尺寸构建图标一致。图标在减面前生成。GoGo Loco 1.8.6 的 MA All 预制件可以一起构建，尚未验证同时启用两种姿势控制的效果。lilycalInventory 1.5.2 的 Prop 单独使用以及与 AAO、lilToon、Floor Adjuster 组合时，预览与同尺寸图标一致。
+在 Unity 2022.3.22f1 的合成人形角色上，AAO 1.9.26、lilToon 2.4.1、Floor Adjuster 1.1.2 和 NDMF Mesh Simplifier 0.3.0 分别测试时，预览与同尺寸构建图标一致。图标在减面前生成。lilycalInventory 1.5.2 的 Prop 单独使用以及与 AAO、lilToon、Floor Adjuster 组合时，预览与同尺寸图标一致。
 
 Av3Emulator 3.5.2 实测中，GoGo Loco 1.8.6 和 APL 同时开启时，手臂跟随 APL，移动保持锁定。两者都关闭后恢复追踪和移动。建议先关掉当前姿势再切换系统。VRCFury 仅检查了安装后的构建，具体功能未验证。
 
 合成角色首次生成 10、85、500、1000 张预览，基础环境约需 0.43、0.83、2.74、5.06 秒，安装 AAO 1.9.26 后约需 0.80、1.14、3.14、5.54 秒。实际用时取决于角色和插件。预览期间会创建专用临时资产目录，意外退出后下次启动会核对目录名和 GUID，再清理匹配的目录。
+已知限制包括音频实际出声、播放倍率、VRCFury 具体功能和 Quest 构建均未验证。

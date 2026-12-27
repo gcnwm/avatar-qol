@@ -244,3 +244,5 @@ Menumirror=镜像姿势
 MenuposeSpace=姿势原点
 Menuvolume=音量
 DeepHint=额外同步手指、动作和播放状态。生成特效层时也同步姿势特效。
+CollectionDamaged=姿势库损坏，无法读取。请从备份恢复或另存为新文件。
+CollectionWrite=无法写入姿势库。请检查文件夹和文件的写入权限。

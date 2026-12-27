@@ -25,3 +25,4 @@ With Unity 2022.3.22f1, synthetic avatars produced matching previews and same-si
 In Av3Emulator 3.5.2, enabling GoGo Loco 1.8.6 and APL together left APL controlling the arms and locomotion locked. Turning both off restored tracking and movement. Turn off the current pose before switching systems. VRCFury features remain unverified.
 
 Generating 10, 85, 500 and 1,000 previews on the synthetic avatar took about 0.43, 0.83, 2.74 and 5.06 seconds on the baseline, or 0.80, 1.14, 3.14 and 5.54 seconds with AAO installed. After an interrupted preview, cleanup checks both the recorded directory name and asset GUID.
+Known limitations include unverified audible playback, playback rate, VRCFury features and Quest builds.
