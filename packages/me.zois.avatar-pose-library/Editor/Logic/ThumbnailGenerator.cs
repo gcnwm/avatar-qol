@@ -60,7 +60,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             var descriptor = contextObject.GetComponentInParent<VRCAvatarDescriptor>(true);
             if (!descriptor)
             {
-                Debug.LogWarning(AplText.Get("ThumbnailGenerator1"));
+                AplLog.Warn(AplText.Get("ThumbnailGenerator1"));
                 return;
             }
 

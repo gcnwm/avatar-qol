@@ -25,12 +25,14 @@ namespace com.hhotatea.avatar_pose_library.editor
                     var settings = ctx.AvatarRootObject.GetComponentsInChildren<AvatarPoseLibrary>();
                     foreach (var setting in settings)
                     {
+                        using var log = new AplLog.Scope(setting);
+                        var timer = AplLog.Verbose ? System.Diagnostics.Stopwatch.StartNew() : null;
                         var data = setting.data;
                         if (data != null)
                         {
                             if (UnityEditor.AnimationMode.InAnimationMode())
                             {
-                                UnityEngine.Debug.LogWarning(AplText.Get("AutoThumbnailPlugin2"));
+                                AplLog.Warn(AplText.Get("AutoThumbnailPlugin2"));
                                 Object.DestroyImmediate(setting);
                                 continue;
                             }
@@ -64,7 +66,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                                                 }
                                                 catch (Exception error)
                                                 {
-                                                    UnityEngine.Debug.LogWarning(AplText.Get("AutoThumbnailPlugin4", pose.name, error.Message));
+                                                    if (!(error is OperationCanceledException)) AplLog.Warn(AplText.Get("AutoThumbnailPlugin4", pose.name, error.ToString()));
                                                 }
                                             }
                                         }
@@ -73,6 +75,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                             }
                         }
 
+                        if (timer != null) AplLog.Detail(AplText.Get("AutoThumbnailPlugin1")+" "+timer.Elapsed.TotalMilliseconds+"ms");
                         Object.DestroyImmediate(setting);
                     }
                 });

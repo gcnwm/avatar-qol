@@ -116,8 +116,10 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             EditorApplication.delayCall += () => {
                 if (!this || !target) return;
+                AplLog.Begin(Library);
                 try { work(); }
-                catch (Exception e) { notice=e.Message; }
+                catch (OperationCanceledException) { notice=Strings.Cancelled; }
+                catch (Exception e) { AplLog.Failure(e,Library); notice=e.Message; }
                 Repaint();
             };
         }

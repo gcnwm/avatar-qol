@@ -36,7 +36,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 {
                     var file=AssetDatabase.GUIDToAssetPath(path);
                     if(file.EndsWith("/AvatarPoseLibrary.cs") && !file.StartsWith("Packages/me.zois.avatar-pose-library/"))
-                        Debug.LogWarning(AplText.Get("LegacyIcon2", file));
+                        AplLog.Warn(AplText.Get("LegacyIcon2", file));
                 }
             };
         }

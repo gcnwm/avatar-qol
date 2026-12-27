@@ -31,6 +31,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                         .GetComponentsInChildren<AvatarPoseLibrary>()
                         .Where(setting => setting.data != null)
                         .ToArray();
+                    using var log = new AplLog.Scope(settings.FirstOrDefault());
+                    var timer = AplLog.Verbose ? System.Diagnostics.Stopwatch.StartNew() : null;
                     BuildChecks.Report(settings);
                     if (settings.Length > 0) ctx.GetState<ShapeLinks>().Read(ctx.AvatarRootObject);
                     if (settings.Any(setting => setting.data.debugForceBuildError))
@@ -49,7 +51,13 @@ namespace com.hhotatea.avatar_pose_library.editor
                         var root = FindRootComponent(settings, d);
                         go.transform.SetParent(root?.transform ?? ctx.AvatarRootObject.transform);
 
+                        timer?.Restart();
                         var assets = GetAssetCache(d, d.enableUseCache);
+                        if (timer != null)
+                        {
+                            AplLog.Detail($"{AplText.Get("BuildTiming")} groups={d.categories.Count} poses={d.PoseCount} assets={timer.Elapsed.TotalMilliseconds:F2}ms");
+                            timer.Restart();
+                        }
                         if (d.EnableAudioMode)
                         {
                             BuildAudioSource(ctx.AvatarRootObject.transform, d);
@@ -57,6 +65,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         BuildRuntimeAnimator(go, assets, d, ctx.AvatarRootObject);
                         BuildRuntimeMenu(go, assets, root?.transform, ctx.AvatarRootObject.transform);
                         BuildRuntimeParameter(go, assets);
+                        if (timer != null) AplLog.Detail($"{AplText.Get("BuildTiming")} runtime={timer.Elapsed.TotalMilliseconds:F2}ms");
                     }
                 });
         }
@@ -65,6 +74,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             if (!useCache)
             {
+                if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheOff"));
                 return CreateAssets(data);
             }
 
@@ -72,9 +82,11 @@ namespace com.hhotatea.avatar_pose_library.editor
             var asset = cache.LoadAsset();
             if (asset)
             {
+                if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheHit"));
                 return asset;
             }
 
+            if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheMiss"));
             asset = CreateAssets(data);
 
             if (cache.SaveAsset(asset))
@@ -266,7 +278,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             var overrideWriteDefault = data.writeDefaultType == WriteDefaultType.OverrideTrue;
             if (!cachedAnimator)
             {
-                Debug.LogWarning(
+                AplLog.Warn(
                     AplText.Get("DataConvertPlugin3"));
                 cachedAnimator = AnimatorBuilder.BuildFxAnimator(data, overrideWriteDefault);
             }

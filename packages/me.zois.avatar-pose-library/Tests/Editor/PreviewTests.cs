@@ -556,7 +556,7 @@ namespace Gcnwm.Tests
             int start = Service.Shots;
             Assert.Throws<OperationCanceledException>(()=>Service.Render(avatar,lens,clips,j=>j==2));
             Assert.AreEqual(start+2,Service.Shots);
-            var result = Service.RenderFrames(avatar,lens,new[]{clips[0],null,clips[2]});
+            var result = LoggingTests.MissingClip(()=>Service.RenderFrames(avatar,lens,new[]{clips[0],null,clips[2]}));
             Assert.IsTrue(result[0].Image && result[1].Failed && result[2].Image);
             Service.Render(avatar,lens,clips);
             Assert.AreEqual(start+3,Service.Shots);
@@ -695,7 +695,7 @@ namespace Gcnwm.Tests
             finally { field.SetValue(null,original); }
             Service.Render(avatar,lens,new[]{Pose(11)});
             int count = Service.Bakes;
-            var frames = Service.RenderFrames(avatar,lens,new[]{null,Pose(12)});
+            var frames = LoggingTests.MissingClip(()=>Service.RenderFrames(avatar,lens,new[]{null,Pose(12)}));
             Assert.IsTrue(frames[0].Failed && frames[1].Image);
             Assert.AreEqual(count,Service.Bakes);
         }

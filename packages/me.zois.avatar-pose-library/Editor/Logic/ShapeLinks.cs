@@ -1,3 +1,4 @@
+using com.hhotatea.avatar_pose_library.editor;
 using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.Collections.Generic;
@@ -46,7 +47,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 int j = l.target && l.target.sharedMesh ? l.target.sharedMesh.GetBlendShapeIndex(l.to) : -1;
                 if (i < 0 || j < 0)
                 {
-                    Debug.LogWarning(AplText.Get("ShapeLinks1",l.to));
+                    AplLog.Warn(AplText.Get("ShapeLinks1",l.to));
                     continue;
                 }
                 float weight = l.source.GetBlendShapeWeight(i);

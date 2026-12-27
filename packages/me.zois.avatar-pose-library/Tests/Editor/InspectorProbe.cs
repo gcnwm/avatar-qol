@@ -294,7 +294,7 @@ namespace Gcnwm.Tests
                         ui.Generate(g.poses.Take(4),false,false);
                         ui.notice=Strings.Summary(2,8,0,0,0,0);
                         Shot("list",795);
-                        ui.advanced=true;Shot("advanced",1240);ui.advanced=false;
+                        ui.advanced=true;Shot("advanced",1400);ui.advanced=false;
                         g.poses[0].animationClip=null;
                         ui.issues=BuildChecks.Scan(lib);Shot("diagnostics",880);
                         ui.issues=null;g.poses[0].animationClip=clips[0];

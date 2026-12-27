@@ -26,11 +26,11 @@ namespace com.hhotatea.avatar_pose_library.editor
             cacheAsset = AssetDatabase.LoadAssetAtPath<CacheModel>(filePath);
             if (cacheAsset == null)
             {
-                Debug.Log(AplText.Get("CacheSave1", filePath));
+                if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheSave1", filePath));
             }
             else
             {
-                Debug.Log(AplText.Get("CacheSave2", filePath));
+                if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheSave2", filePath));
             }
         }
 
@@ -60,11 +60,11 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (string.IsNullOrEmpty(existingPath)) return;
             if (AssetDatabase.DeleteAsset(existingPath))
             {
-                Debug.Log(AplText.Get("CacheSave3", existingPath));
+                if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheSave3", existingPath));
             }
             else
             {
-                Debug.LogWarning(AplText.Get("CacheSave4", existingPath));
+                AplLog.Warn(AplText.Get("CacheSave4", existingPath));
             }
         }
 
@@ -73,7 +73,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             asset.name = Path.GetFileNameWithoutExtension(filePath);
             AssetDatabase.CreateAsset(asset, filePath);
             AssetDatabase.SaveAssets();
-            Debug.Log(AplText.Get("CacheSave5", filePath));
+            if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheSave5", filePath));
             cacheAsset = asset;
         }
 
@@ -114,10 +114,9 @@ namespace com.hhotatea.avatar_pose_library.editor
                             continue;
                         }
 
-                        Debug.LogWarning(layer.name);
                         if (control.trackingHead == VRC_AnimatorTrackingControl.TrackingType.NoChange)
                         {
-                            Debug.Log(AplText.Get("CacheSave6"));
+                            if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheSave6"));
                             return true;
                         }
 
@@ -225,7 +224,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             if (asset == null)
             {
-                Debug.LogError(AplText.Get("CacheSave7"));
+                AplLog.Error(AplText.Get("CacheSave7"));
                 return false;
             }
 
@@ -251,16 +250,16 @@ namespace com.hhotatea.avatar_pose_library.editor
                 cacheAsset = AssetDatabase.LoadAssetAtPath<CacheModel>(filePath);
                 if (!IsCacheValid())
                 {
-                    Debug.LogWarning(AplText.Get("CacheSave8", filePath));
+                    AplLog.Warn(AplText.Get("CacheSave8", filePath));
                     return false;
                 }
 
-                Debug.Log(AplText.Get("CacheSave9", fileName));
+                if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheSave9", fileName));
                 return true;
             }
             catch (Exception e)
             {
-                Debug.LogError(AplText.Get("CacheSave10", e));
+                AplLog.Error(AplText.Get("CacheSave10", e));
                 return false;
             }
 

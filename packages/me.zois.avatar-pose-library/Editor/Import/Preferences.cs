@@ -59,6 +59,13 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         void AdvancedOptions(SerializedProperty lib)
         {
+            bool verbose=AplLog.Verbose;
+            if(EditorGUILayout.ToggleLeft(Get("Verbose"),verbose)!=verbose) AplLog.Verbose=!verbose;
+            if(GUILayout.Button(Get("CopyDiagnostics"))) Later(()=>{
+                EditorGUIUtility.systemCopyBuffer=AplLog.Report(Library);
+                notice=Get("Copied");
+            });
+            EditorGUILayout.HelpBox(Get("CopyNotice"),MessageType.None);
             var prop=lib.FindPropertyRelative("menuLanguage");
             var choice=PickLanguage(prop.stringValue,true);
             if(choice!=prop.stringValue)prop.stringValue=choice;

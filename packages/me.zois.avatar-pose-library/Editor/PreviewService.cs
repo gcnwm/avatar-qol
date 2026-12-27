@@ -77,7 +77,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (AssetDatabase.GUIDToAssetPath(fields[1]) != path ||
                 AssetDatabase.AssetPathToGUID(path) != fields[1]) return;
             if (AssetDatabase.DeleteAsset(path)) System.IO.File.Delete(Recovery);
-            else Debug.LogError(AplText.Get("PreviewService1") + " " + path);
+            else AplLog.Error(AplText.Get("PreviewService1") + " " + path);
         }
 
         static PreviewService()
@@ -391,6 +391,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             busy = true;
             clearRequested = cancelled = false;
             BakeMs = CaptureMs = 0;
+            int hits = 0, initialShots = Shots;
+            AplLog.Begin(avatar);
             ThumbnailGenerator generator = null;
             try
             {
@@ -415,6 +417,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         {
                             recent.Remove(entry.node);
                             recent.AddFirst(entry.node);
+                            hits++;
                             output[i] = entry.frame;
                             continue;
                         }
@@ -460,6 +463,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         generator?.Dispose();
                         generator = null;
                         if (preparing) throw;
+                        AplLog.Failure(error, avatar);
                         output[i] = new Frame(null, error.Message);
                     }
                 }
@@ -473,6 +477,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                 finally
                 {
                     busy = false;
+                    if (AplLog.Verbose)
+                        AplLog.Detail($"{AplText.Get("PreviewTiming")} prepare={BakeMs:F2}ms capture={CaptureMs:F2}ms shots={Shots-initialShots} hits={hits}",avatar);
                     lastUse = EditorApplication.timeSinceStartup;
                     if (clearRequested) Reset();
                     else if (cancelled) ReleaseScene();

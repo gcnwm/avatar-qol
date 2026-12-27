@@ -26,3 +26,11 @@ In Av3Emulator 3.5.2, enabling GoGo Loco 1.8.6 and APL together left APL control
 
 Generating 10, 85, 500 and 1,000 previews on the synthetic avatar took about 0.43, 0.83, 2.74 and 5.06 seconds on the baseline, or 0.80, 1.14, 3.14 and 5.54 seconds with AAO installed. After an interrupted preview, cleanup checks both the recorded directory name and asset GUID.
 Known limitations include unverified audible playback, playback rate, VRCFury features and Quest builds.
+
+## Logs and diagnostics
+
+Search for `[APL]` in **Window → General → Console** in Unity. Errors and warnings appear by default. For timing and cache details, enable **Verbose logging** under **Advanced** in the APL Next Inspector and reproduce the issue. This preference stays on your machine.
+
+**Advanced → Copy diagnostics** copies plain text to the clipboard. It includes versions, platform, component settings, animation references, parameters, check results and up to 50 recent APL errors with stack traces from the current scripting domain. It does not save a file, connect to a network or send a report.
+
+**Review before sharing.** Avatar, hierarchy, pose, group, animation and file names and project-relative paths remain intact. Only the project and user directory prefixes are shortened to `<Project>` and `%USERPROFILE%`. Other paths and error text may contain private information. You choose who receives it.

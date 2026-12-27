@@ -18,7 +18,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                     AplText.Get("CacheMenu1"),
                     string.Format(AplText.Get("CacheMenu2"), cachePath),
                     AplText.Get("CacheMenu3"));
-                Debug.LogError(
+                AplLog.Error(
                     AplText.Get("CacheMenu4", cachePath));
                 return;
             }
@@ -50,7 +50,7 @@ namespace com.hhotatea.avatar_pose_library.editor
 
             if (!AssetDatabase.DeleteAsset(cachePath))
             {
-                Debug.LogError(
+                AplLog.Error(
                     AplText.Get("CacheMenu10", cachePath));
                 EditorUtility.DisplayDialog(
                     AplText.Get("CacheMenu1"),
@@ -60,7 +60,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             }
 
             AssetDatabase.Refresh();
-            Debug.Log(
+            AplLog.Detail(
                 AplText.Get("CacheMenu12", assetCount, cachePath));
             EditorUtility.DisplayDialog(
                 AplText.Get("CacheMenu1"),
@@ -111,8 +111,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             }
             catch (Exception exception)
             {
-                Debug.LogWarning(
-                    AplText.Get("CacheMenu14", exception.Message));
+                AplLog.Warn(
+                    AplText.Get("CacheMenu14", exception.ToString()));
                 return -1;
             }
         }

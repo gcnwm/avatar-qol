@@ -123,7 +123,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         foreach(var issue in Scan(lib).Where(i=>i.fatal))
                             ErrorReport.ReportError(Messages,ErrorSeverity.NonFatal,"APL",issue.text);
                 }
-                catch(Exception error){Debug.LogWarning(error.Message,lib);}
+                catch(Exception error){AplLog.Failure(error,lib);}
             }
         }
     }
