@@ -150,7 +150,7 @@ namespace Gcnwm.Tests
             var labels=Strings.Labels;
             foreach(var type in new[]{typeof(AvatarPoseData),typeof(PoseCategory),typeof(PoseEntry),typeof(TrackingSetting)})
                 foreach(var field in type.GetFields(BindingFlags.Instance|BindingFlags.Public))
-                    if(!new[]{"categories","poses","tracking"}.Contains(field.Name)) Assert.IsTrue(labels.ContainsKey(field.Name),field.Name);
+                    if(!new[]{"categories","poses","tracking","localId","sourceKey"}.Contains(field.Name)) Assert.IsTrue(labels.ContainsKey(field.Name),field.Name);
         }
 
         [Test]
@@ -220,6 +220,72 @@ namespace Gcnwm.Tests
         }
 
         [Test]
+        public void MergeReplaceRollback()
+        {
+            ui.Receive(new Object[]{Clip("A"),Clip("B")},null,false);
+            var g=library.data.categories[0];
+            var hash=library.data.ToHash();
+            g.poses[0].localId=g.poses[1].localId;
+            var dest=root.AddComponent<AvatarPoseLibrary>();
+            dest.data=new AvatarPoseData{name="B",parameterOverride="keep",categories={new PoseCategory{name="Local"}}};
+            var file=path+"/Library.asset";
+            var asset=PoseCollection.Save(library,file,new[]{g},new[]{"enableSpeedParam"});
+            Assert.AreNotEqual(g.poses[0].localId,g.poses[1].localId);
+            Assert.AreEqual(hash,library.data.ToHash());
+            var plan=new CollectionPlan(dest,asset,CollectionPlan.Method.Merge);
+            Assert.IsTrue(plan.nonHuman);
+            var before=EditorJsonUtility.ToJson(dest);
+            Assert.Throws<InvalidOperationException>(()=>plan.Apply(()=>throw new InvalidOperationException()));
+            Assert.AreEqual(before,EditorJsonUtility.ToJson(dest));
+            plan.Apply();
+            Assert.AreEqual(2,dest.data.categories.Count);
+            Undo.PerformUndo();
+            Assert.AreEqual(1,dest.data.categories.Count);
+            Undo.PerformRedo();
+            var local=dest.data.categories.Last();
+            local.name="custom";local.poses.Reverse();local.poses[0].name="local";
+            new CollectionPlan(dest,asset,CollectionPlan.Method.Merge).Apply();
+            Assert.AreEqual(2,dest.data.categories.Count);
+            Assert.AreEqual("local",dest.data.categories.Last().poses[0].name);
+            Assert.AreEqual("keep",dest.data.parameterOverride);
+            new CollectionPlan(dest,asset,CollectionPlan.Method.Replace).Apply();
+            Assert.AreEqual(g.name,dest.data.categories.Last().name);
+            var append=new CollectionPlan(dest,asset,CollectionPlan.Method.Append);
+            append.groups[0].include=true;
+            append.Apply();
+            Assert.AreEqual(3,dest.data.categories.Count);
+            Assert.AreNotEqual(dest.data.categories[1].localId,dest.data.categories[2].localId);
+            var copy=Object.Instantiate(root);
+            Assert.AreEqual(hash,copy.GetComponent<AvatarPoseLibrary>().data.ToHash());
+            Object.DestroyImmediate(copy);
+            AssetDatabase.DeleteAsset(path+"/A.anim");
+            Assert.IsFalse(new CollectionPlan(dest,asset,CollectionPlan.Method.Merge).groups[0].items[0].take);
+            asset.format++;
+            Assert.Throws<InvalidOperationException>(()=>PoseCollection.Save(library,file,new[]{g},Array.Empty<string>()));
+            Assert.Throws<InvalidOperationException>(()=>new CollectionPlan(dest,asset,CollectionPlan.Method.Merge));
+        }
+
+        [Test]
+        public void ApplyVariant()
+        {
+            ui.Receive(new Object[]{Clip("A")},null,false);
+            var asset=PoseCollection.Save(library,path+"/Source.asset",library.data.categories,Array.Empty<string>());
+            library.data=new AvatarPoseData();
+            var prefab=PrefabUtility.SaveAsPrefabAsset(root,path+"/Base.prefab");
+            var instance=(GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            try
+            {
+                var lib=instance.GetComponent<AvatarPoseLibrary>();
+                new CollectionPlan(lib,asset,CollectionPlan.Method.Merge).Apply();
+                var variant=PrefabUtility.SaveAsPrefabAsset(instance,path+"/Variant.prefab");
+                Assert.AreEqual(PrefabAssetType.Variant,PrefabUtility.GetPrefabAssetType(variant));
+                Assert.AreEqual(1,variant.GetComponent<AvatarPoseLibrary>().data.categories.Count);
+                Assert.Zero(prefab.GetComponent<AvatarPoseLibrary>().data.categories.Count);
+            }
+            finally {Object.DestroyImmediate(instance);}
+        }
+
+        [Test]
         public void VisibleThousand()
         {
             for(int g=0;g<20;g++) library.data.categories.Add(new PoseCategory{name="组 "+g,
@@ -227,6 +293,20 @@ namespace Gcnwm.Tests
             string before=EditorJsonUtility.ToJson(library);
             InspectorProbe.Measure(library);
             Assert.AreEqual(before,EditorJsonUtility.ToJson(library));
+            var clip=Clip("Pose");
+            foreach(var p in library.data.categories.SelectMany(g=>g.poses)) p.animationClip=clip;
+            var dest=root.AddComponent<AvatarPoseLibrary>();
+            dest.data=new AvatarPoseData();
+            var sw=System.Diagnostics.Stopwatch.StartNew();
+            var asset=PoseCollection.Save(library,path+"/Large.asset",library.data.categories,Array.Empty<string>());
+            var save=sw.Elapsed.TotalMilliseconds;
+            sw.Restart();
+            var plan=new CollectionPlan(dest,asset,CollectionPlan.Method.Merge);
+            var diff=sw.Elapsed.TotalMilliseconds;
+            sw.Restart();
+            plan.Apply();
+            Debug.Log($"COLLECTION save={save:F2} diff={diff:F2} apply={sw.Elapsed.TotalMilliseconds:F2}");
+            Assert.AreEqual(1000,dest.data.categories.Sum(g=>g.poses.Count));
         }
     }
 }

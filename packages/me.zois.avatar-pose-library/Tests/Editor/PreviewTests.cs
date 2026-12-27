@@ -1,3 +1,4 @@
+using Gcnwm.AplFolderImport;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -420,6 +421,42 @@ namespace Gcnwm.Tests
             return Muscle(1);
         }
 
+        [Test]
+        public void TransferBody()
+        {
+            var clip=HumanSetup();
+            for(int i=0;i<28;i++) Child("Extra"+i);
+            var folder=AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets","Transfer"+Guid.NewGuid().ToString("N")));
+            try
+            {
+                var persistent=Object.Instantiate(clip);
+                AssetDatabase.CreateAsset(persistent,folder+"/Pose.anim");
+                var lib=root.AddComponent<AvatarPoseLibrary>();
+                lib.data=new AvatarPoseData{categories={new PoseCategory{name="Hand",poses={new PoseEntry{animationClip=persistent}}}}};
+                var asset=PoseCollection.Save(lib,folder+"/Poses.asset",lib.data.categories,Array.Empty<string>());
+                var strip=Own(new Texture2D(512,256,TextureFormat.RGBA32,false));
+                var left=Pixels(Service.Render(avatar,lens,new[]{persistent})[0]);
+                var other=Own(Object.Instantiate(root));
+                var dest=other.GetComponent<AvatarPoseLibrary>();
+                dest.data=new AvatarPoseData();
+                other.transform.localScale=Vector3.one*.83f;
+                var chest=other.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Chest);
+                Part(chest,Vector3.down*.18f,new Vector3(1.08f,.96f,.66f),Color.magenta);
+                Part(chest,Vector3.down*.45f,new Vector3(1.15f,.43f,.68f),Color.green);
+                var plan=new CollectionPlan(dest,asset,CollectionPlan.Method.Merge);
+                Assert.IsFalse(plan.nonHuman);
+                plan.Apply();
+                var applied=dest.data.categories.Single().poses.Single().animationClip;
+                Assert.AreSame(persistent,applied);
+                var right=Pixels(Service.Render(other.GetComponent<VRCAvatarDescriptor>(),lens,new[]{applied})[0]);
+                Assert.Greater(right.Count(c=>c.r>220 && c.b>220 && c.g<20),500);
+                strip.SetPixels32(0,0,256,256,left);
+                strip.SetPixels32(256,0,256,256,right);
+                strip.Apply();
+                if(Application.isBatchMode) File.WriteAllBytes("Transfer-"+Mode+".png",strip.EncodeToPNG());
+            }
+            finally { AssetDatabase.DeleteAsset(folder); }
+        }
         AnimationClip Muscle(int i)
         {
             var clip = Own(new AnimationClip());

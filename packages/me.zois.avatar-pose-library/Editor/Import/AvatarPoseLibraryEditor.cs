@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 namespace com.hhotatea.avatar_pose_library.editor
 {
     [CustomEditor(typeof(AvatarPoseLibrary))]
-    public sealed class AvatarPoseLibraryEditor : Editor
+    public sealed partial class AvatarPoseLibraryEditor : Editor
     {
         AvatarPoseLibrary Library => (AvatarPoseLibrary)target;
         AvatarPoseData Data => Library.data;
@@ -39,6 +39,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         Vector2 savedScroll;
         string lastQuery="";
         PoseCategory focus;
+        string[] rememberedIds=Array.Empty<string>();
         AnimationClip[] remembered=Array.Empty<AnimationClip>();
         string[] differences;
         float speed=1;
@@ -64,9 +65,9 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             if (!this || !target) return;
             selected.Clear();
-            if(Data!=null) foreach(var clip in remembered)
+            if(Data!=null) for(int i=0;i<remembered.Length;i++)
             {
-                var pose=Data.categories.SelectMany(g=>g.poses).FirstOrDefault(p=>p.animationClip==clip && !selected.Contains(p));
+                var pose=Data.categories.SelectMany(g=>g.poses).FirstOrDefault(p=>!string.IsNullOrEmpty(rememberedIds[i])?p.localId==rememberedIds[i]:p.animationClip==remembered[i] && !selected.Contains(p));
                 if(pose!=null) selected.Add(pose);
             }
             missing.Clear();
@@ -85,6 +86,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (Data?.categories==null) return;
             var remaining=new HashSet<PoseEntry>(Data.categories.SelectMany(g=>g.poses));
             selected.IntersectWith(remaining);
+            rememberedIds=selected.Select(p=>p.localId).ToArray();
             remembered=selected.Select(p=>p.animationClip).ToArray();
             detail=selected.Count==1?selected.First():null;
             if(detail!=null) current=Data.categories.First(g=>g.poses.Contains(detail));
@@ -150,6 +152,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 if (!toggle || !selected.Remove(p)) selected.Add(p);
                 anchor=index;
             }
+            rememberedIds=selected.Select(p=>p.localId).ToArray();
             remembered=selected.Select(p=>p.animationClip).ToArray();
             current=rows[index].group;
             detail=selected.Count==1?selected.First():null;
@@ -449,6 +452,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             int undo=Undo.GetCurrentGroup();
             if(serializedObject.ApplyModifiedProperties())
             {
+                FolderImport.Edit(Library,()=>{});
                 if(join || sync) Sync(join);
                 Undo.CollapseUndoOperations(undo);
                 images.Clear();
@@ -489,7 +493,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 Fields(tracking,"head","arm","foot","finger","locomotion","fx");
                 if(GUILayout.Button(Strings.LocateClip)) EditorGUIUtility.PingObject(detail.animationClip);
             }
-            if(serializedObject.ApplyModifiedProperties() && query.Length>0) Later(Reindex);
+            if(serializedObject.ApplyModifiedProperties()) { FolderImport.Edit(Library,()=>{}); if(query.Length>0) Later(Reindex); }
         }
 
         void Batch()
@@ -550,6 +554,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             GUILayout.Label(Strings.Title(Data.categories.Count),EditorStyles.boldLabel);
             advanced=GUILayout.Toggle(advanced,Strings.Advanced,EditorStyles.miniButton,GUILayout.Width(80));
             GUILayout.EndHorizontal();
+            if(CollectionPanel()) return;
             Settings();
             var drop=EditorGUILayout.GetControlRect(false,40);
             GUI.Box(drop,GUIContent.none,EditorStyles.helpBox);

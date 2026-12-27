@@ -16,6 +16,7 @@ namespace Gcnwm.Tests
     public sealed class InspectorProbe : EditorWindow
     {
         AvatarPoseLibraryEditor inspector;
+        Editor assetEditor;
         GUISkin captureSkin;
         void OnGUI()
         {
@@ -31,7 +32,7 @@ namespace Gcnwm.Tests
             EditorGUI.DrawRect(new Rect(0,0,position.width,position.height),EditorGUIUtility.isProSkin?
                 new Color(.22f,.22f,.22f):new Color(.78f,.78f,.78f));
             GUILayout.BeginArea(new Rect(6,6,position.width-12,position.height-12));
-            inspector.OnInspectorGUI();
+            if(assetEditor) assetEditor.OnInspectorGUI(); else inspector.OnInspectorGUI();
             GUILayout.EndArea();
         }
 
@@ -164,6 +165,56 @@ namespace Gcnwm.Tests
             finally { DestroyImmediate(ui);win.Close(); }
         }
 
+        public static void LegacyIds()
+        {
+            var scene=UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/M0.unity");
+            var lib=scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<AvatarPoseLibrary>(true)).Single(l=>l.data.name=="Test");
+            string expected=File.ReadAllText("names.txt").Trim();
+            void Check(string stage)
+            {
+                var go=com.hhotatea.avatar_pose_library.logic.ParameterBuilder.BuildPoseParameter(lib.data.UpdateParameter());
+                var names=string.Join(",",go.GetComponent<nadena.dev.modular_avatar.core.ModularAvatarParameters>().parameters.Select(p=>p.nameOrPrefix));
+                DestroyImmediate(go);
+                File.WriteAllText("ids-"+stage+".txt",names);
+                Assert.AreEqual(18,names.Split(',').Length);
+                Assert.AreEqual(expected,names);
+            }
+            var editor=Editor.CreateEditor(lib);
+            DestroyImmediate(editor);
+            Assert.IsFalse(scene.isDirty);
+            Check("open");
+            const string path="Assets/SavedLibrary.asset";
+            var asset=AssetDatabase.LoadAssetAtPath<PoseCollection>(path);
+            if(!asset)
+            {
+                PoseCollection.Ensure(lib.data);
+                Check("first");
+                var group=lib.data.categories.Single();
+                string old=group.localId;
+                group.localId=group.poses[0].localId="";
+                PoseCollection.Ensure(lib.data);
+                Assert.AreNotEqual(old,group.localId);
+                Check("second");
+                asset=PoseCollection.Save(lib,path,lib.data.categories,Array.Empty<string>());
+                Check("saved");
+            }
+            else
+            {
+                Assert.IsTrue(asset.snapshot.categories.Single().poses.Single().animationClip);
+                lib.data.categories.Clear();
+                var plan=new CollectionPlan(lib,asset,CollectionPlan.Method.Merge);
+                var entry=plan.groups.Single().items.Single();
+                StringAssert.Contains("Face",entry.warning);
+                Assert.IsFalse(entry.take);
+                entry.allowMissingPath=entry.take=true;
+                plan.Apply();
+                Check("reopened");
+                plan=new CollectionPlan(lib,asset,CollectionPlan.Method.Merge);
+                plan.Apply();
+                Check("repeated");
+            }
+        }
+
         public static void Run()
         {
             var root=new GameObject("截图",typeof(Animator),typeof(VRC.SDK3.Avatars.Components.VRCAvatarDescriptor));
@@ -247,7 +298,7 @@ namespace Gcnwm.Tests
                         ui.Select(3,true,false);
                         ui.batch=true;
                         Shot("batch",958);
-                        ui.selected.Clear();ui.query="坐";ui.Reindex();
+                        ui.batch=false;ui.selected.Clear();ui.query="坐";ui.Reindex();
                         Shot("search");
                         ui.query="";ui.Reindex();
                         ui.images[clips[0].GetInstanceID()]=new PreviewService.Frame(DynamicVariables.Settings.Menu.pose.thumbnail,"可能与构建不同，缺少手部道具");
@@ -259,6 +310,30 @@ namespace Gcnwm.Tests
                         ui.pending.groups.Add(second);
                         ui.ShowDifferences();
                         Shot("sync",430);
+                        ui.pending=null;
+                        ui.BeginSave();
+                        Shot("save",430);
+                        PoseCollection.Ensure(lib.data);
+                        var asset=CreateInstance<PoseCollection>();
+                        asset.name="日常动作";
+                        asset.snapshot=PoseCollection.Copy(lib.data);
+                        g.poses[0].name="我的挥手";
+                        g.poses[0].tracking.loop=false;
+                        g.poses.Add(new PoseEntry{name="本地新增"});
+                        ui.collection=asset;
+                        ui.panel=2;
+                        ui.comparison=new CollectionPlan(lib,asset,CollectionPlan.Method.Merge);
+                        Shot("diff",550);
+                        ui.comparison=new CollectionPlan(lib,asset,CollectionPlan.Method.Replace);
+                        Shot("replace",760);
+                        asset.snapshot.categories[0].poses[0].animationClip=null;
+                        ui.comparison=new CollectionPlan(lib,asset,CollectionPlan.Method.Merge);
+                        Shot("missing",590);
+                        win.assetEditor=Editor.CreateEditor(asset);
+                        Shot("asset",270);
+                        DestroyImmediate(win.assetEditor);
+                        DestroyImmediate(asset);
+                        ui.panel=0;ui.comparison=null;
                     }
                 }
             }

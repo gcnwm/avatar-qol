@@ -38,6 +38,7 @@ namespace Gcnwm.AplFolderImport
         {
             Undo.RegisterCompleteObjectUndo(library, Strings.Edit);
             change();
+            PoseCollection.Ensure(library.data);
             PrefabUtility.RecordPrefabInstancePropertyModifications(library);
             EditorUtility.SetDirty(library);
         }

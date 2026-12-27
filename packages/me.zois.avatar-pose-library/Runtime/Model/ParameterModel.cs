@@ -24,6 +24,7 @@ namespace com.hhotatea.avatar_pose_library.model
     [Serializable]
     public class PoseEntry
     {
+        [HideInInspector] public string localId, sourceKey;
         public string name;
         public bool autoThumbnail;
         public Texture2D thumbnail;
@@ -61,6 +62,7 @@ namespace com.hhotatea.avatar_pose_library.model
     [Serializable]
     public class PoseCategory
     {
+        [HideInInspector] public string localId, sourceKey;
         public string name;
         public Texture2D thumbnail;
         public List<PoseEntry> poses = new List<PoseEntry>();
@@ -221,12 +223,125 @@ namespace com.hhotatea.avatar_pose_library.model
         }
 
         /// <summary>生成アセット名とキャッシュキーに使用する短いコンテンツハッシュを返します。</summary>
+        // Frozen 1.2.44 serialization order, including nested references.
+        [Serializable]
+        sealed class LegacyTrackingSetting
+        {
+            public bool head;
+            public bool arm;
+            public bool foot;
+            public bool finger;
+            public bool locomotion;
+            public bool fx;
+            public float motionSpeed;
+            public bool loop;
+            public LegacyTrackingSetting(TrackingSetting value)
+            {
+                head = value.head;
+                arm = value.arm;
+                foot = value.foot;
+                finger = value.finger;
+                locomotion = value.locomotion;
+                fx = value.fx;
+                motionSpeed = value.motionSpeed;
+                loop = value.loop;
+            }
+        }
+
+        [Serializable]
+        sealed class LegacyPoseEntry
+        {
+            public string name;
+            public bool autoThumbnail;
+            public Texture2D thumbnail;
+            public AnimationClip beforeAnimationClip;
+            public AnimationClip afterAnimationClip;
+            public AnimationClip animationClip;
+            public AudioClip audioClip;
+            public VRCExpressionsMenu target;
+            public LegacyTrackingSetting tracking;
+            public LegacyPoseEntry(PoseEntry value)
+            {
+                name = value.name;
+                autoThumbnail = value.autoThumbnail;
+                thumbnail = value.thumbnail;
+                beforeAnimationClip = value.beforeAnimationClip;
+                afterAnimationClip = value.afterAnimationClip;
+                animationClip = value.animationClip;
+                audioClip = value.audioClip;
+                target = value.target;
+                tracking = value.tracking == null ? null : new LegacyTrackingSetting(value.tracking);
+            }
+        }
+
+        [Serializable]
+        sealed class LegacyPoseCategory
+        {
+            public string name;
+            public Texture2D thumbnail;
+            public List<LegacyPoseEntry> poses;
+            public VRCExpressionsMenu target;
+            public LegacyPoseCategory(PoseCategory value)
+            {
+                name = value.name;
+                thumbnail = value.thumbnail;
+                poses = value.poses?.Select(x => new LegacyPoseEntry(x)).ToList();
+                target = value.target;
+            }
+        }
+
+        [Serializable]
+        sealed class LegacyAvatarPoseData
+        {
+            public string name;
+            public Texture2D thumbnail;
+            public List<LegacyPoseCategory> categories;
+            public bool enableHeightParam;
+            public bool enableSpeedParam;
+            public bool enableMirrorParam;
+            public bool enableTrackingParam;
+            public bool enableDeepSync;
+            public bool enablePoseSpace;
+            public bool enableUseCache;
+            public bool enableAutoResetAnim;
+            public bool enableLocomotionAnimator;
+            public bool enableFxAnimator;
+            public bool suppressAdditiveAnimator;
+            public string parameterOverride;
+            public bool debugForceBuildError;
+            public VRCExpressionsMenu target;
+            public VRCExpressionsMenu settings;
+            public WriteDefaultType writeDefaultType;
+            public LegacyAvatarPoseData(AvatarPoseData value)
+            {
+                name = value.name;
+                thumbnail = value.thumbnail;
+                categories = value.categories?.Select(x => new LegacyPoseCategory(x)).ToList();
+                enableHeightParam = value.enableHeightParam;
+                enableSpeedParam = value.enableSpeedParam;
+                enableMirrorParam = value.enableMirrorParam;
+                enableTrackingParam = value.enableTrackingParam;
+                enableDeepSync = value.enableDeepSync;
+                enablePoseSpace = value.enablePoseSpace;
+                enableUseCache = value.enableUseCache;
+                enableAutoResetAnim = value.enableAutoResetAnim;
+                enableLocomotionAnimator = value.enableLocomotionAnimator;
+                enableFxAnimator = value.enableFxAnimator;
+                suppressAdditiveAnimator = value.suppressAdditiveAnimator;
+                parameterOverride = value.parameterOverride;
+                debugForceBuildError = value.debugForceBuildError;
+                target = value.target;
+                settings = value.settings;
+                writeDefaultType = value.writeDefaultType;
+            }
+        }
+
         public string ToHash()
         {
 #if UNITY_EDITOR
-            var json = UnityEditor.EditorJsonUtility.ToJson(this, false);
+            var json = UnityEditor.EditorJsonUtility.ToJson(new LegacyAvatarPoseData(this), false);
 #else
-            var json = JsonUtility.ToJson(this, false);
+            var json = JsonUtility.ToJson(new LegacyAvatarPoseData(this), false);
 #endif
             using var sha = SHA256.Create();
             var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(json ?? ""));

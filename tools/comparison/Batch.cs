@@ -68,6 +68,11 @@ public sealed class Batch : ICallbacks
                 case "stopped":
                     if (Lifecycle(stage)) return;
                     break;
+                case "ids":
+                case "reopen":
+                    Type.GetType("Gcnwm.Tests.InspectorProbe, com.hhotatea.avatar-pose-library.Tests.Editor",true)
+                        .GetMethod("LegacyIds").Invoke(null,null);
+                    break;
                 case "ui":
                     Type.GetType("Gcnwm.Tests.InspectorProbe, com.hhotatea.avatar-pose-library.Tests.Editor",true)
                         .GetMethod("Run").Invoke(null,null);
