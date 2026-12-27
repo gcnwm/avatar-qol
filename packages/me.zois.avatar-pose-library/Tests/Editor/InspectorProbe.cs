@@ -1,0 +1,225 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using NUnit.Framework;
+using com.hhotatea.avatar_pose_library.component;
+using com.hhotatea.avatar_pose_library.editor;
+using com.hhotatea.avatar_pose_library.model;
+using Gcnwm.AplFolderImport;
+using Watch=System.Diagnostics.Stopwatch;
+
+namespace Gcnwm.Tests
+{
+    public sealed class InspectorProbe : EditorWindow
+    {
+        AvatarPoseLibraryEditor inspector;
+        GUISkin captureSkin;
+        void OnGUI()
+        {
+            if(!inspector) return;
+            if(captureSkin)
+            {
+                GUI.skin=captureSkin;
+                var cache=(EditorStyles[])typeof(EditorStyles).GetField("s_CachedStyles",Static).GetValue(null);
+                cache[EditorGUIUtility.isProSkin?1:0]=null;
+                var theme=typeof(EditorGUIUtility).GetProperty("skinIndex",Static).GetValue(null);
+                typeof(EditorStyles).GetMethod("UpdateSkinCache",Static,null,new[]{typeof(int)},null).Invoke(null,new[]{theme});
+            }
+            EditorGUI.DrawRect(new Rect(0,0,position.width,position.height),EditorGUIUtility.isProSkin?
+                new Color(.22f,.22f,.22f):new Color(.78f,.78f,.78f));
+            GUILayout.BeginArea(new Rect(6,6,position.width-12,position.height-12));
+            inspector.OnInspectorGUI();
+            GUILayout.EndArea();
+        }
+
+        const BindingFlags Instance=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance;
+        const BindingFlags Static=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Static;
+        void Paint()
+        {
+            var host=typeof(EditorWindow).GetField("m_Parent",Instance).GetValue(this);
+            host.GetType().GetMethod("RepaintImmediately",Instance).Invoke(host,null);
+        }
+
+        void Save(string name,int width,int height)
+        {
+            position=new Rect(20,20,width,height);
+            Paint();
+            Paint();
+            var host=typeof(EditorWindow).GetField("m_Parent",Instance).GetValue(this);
+            var rt=RenderTexture.GetTemporary(width,height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
+            var tex=new Texture2D(width,height,TextureFormat.RGB24,false);
+            var previous=RenderTexture.active;
+            try
+            {
+                host.GetType().GetMethod("GrabPixels",Instance).Invoke(host,new object[]{rt,new Rect(0,0,width,height)});
+                RenderTexture.active=rt;
+                tex.ReadPixels(new Rect(0,0,width,height),0,0);
+                var pixels=tex.GetPixels32();
+                var output=new Color32[pixels.Length];
+                for(int y=0;y<height;y++) Array.Copy(pixels,y*width,output,(height-1-y)*width,width);
+                tex.SetPixels32(output);
+                tex.Apply();
+                Directory.CreateDirectory("InspectorEvidence");
+                File.WriteAllBytes($"InspectorEvidence/{name}-{width}.png",tex.EncodeToPNG());
+            }
+            finally { RenderTexture.active=previous; DestroyImmediate(tex); RenderTexture.ReleaseTemporary(rt); }
+        }
+
+        public static void Measure(AvatarPoseLibrary library)
+        {
+            var win=CreateInstance<InspectorProbe>();
+            win.position=new Rect(20,20,450,720);
+            win.ShowPopup();
+            try
+            {
+                var timer=Watch.StartNew();
+                win.inspector=(AvatarPoseLibraryEditor)Editor.CreateEditor(library);
+                var ui=win.inspector;
+                win.Paint();
+                Debug.Log($"INSPECTOR openMs={timer.Elapsed.TotalMilliseconds:F3} rows={ui.rows.Count}");
+                Assert.AreEqual(1020,ui.rows.Count);
+                foreach(bool grid in new[]{false,true})
+                {
+                    ui.grid=grid;
+                    win.Paint();
+                    int max=0;
+                    double worst=0,sum=0;
+                    for(int i=0;i<60;i++)
+                    {
+                        ui.scroll.y=i*500;
+                        timer.Restart();
+                        win.Paint();
+                        timer.Stop();
+                        worst=Math.Max(worst,timer.Elapsed.TotalMilliseconds);
+                        sum+=timer.Elapsed.TotalMilliseconds;
+                        max=Math.Max(max,ui.visible);
+                    }
+                    Debug.Log($"INSPECTOR grid={grid} meanMs={sum/60:F3} maxMs={worst:F3} visible={max}");
+                    Assert.That(max,Is.InRange(1,18));
+                }
+                ui.query="姿势 39";
+                timer.Restart();
+                ui.Reindex();
+                win.Paint();
+                Debug.Log($"INSPECTOR searchMs={timer.Elapsed.TotalMilliseconds:F3} results={ui.rows.Count}");
+                Assert.AreEqual(40,ui.rows.Count);
+            }
+            finally { DestroyImmediate(win.inspector);win.Close(); }
+        }
+
+        public static void Run()
+        {
+            var root=new GameObject("截图",typeof(Animator),typeof(VRC.SDK3.Avatars.Components.VRCAvatarDescriptor));
+            root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>().ViewPosition=Vector3.up*1.6f;
+            var material=new Material(Shader.Find("Unlit/Color")){color=new Color(.25f,.68f,.97f)};
+            void Part(string title,Vector3 center,Vector3 size)
+            {
+                var body=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                body.name=title;
+                body.transform.SetParent(root.transform);
+                body.transform.localPosition=center;
+                body.transform.localScale=size;
+                body.GetComponent<Renderer>().sharedMaterial=material;
+            }
+            Part("Head",Vector3.up*1.43f,Vector3.one*.38f);
+            Part("Body",Vector3.up*.97f,new Vector3(.47f,.64f,.35f));
+            foreach(int sign in new[]{-1,1})
+            {
+                Part("Arm"+sign,new Vector3(sign*.37f,1.02f,0),new Vector3(.18f,.56f,.18f));
+                Part("Leg"+sign,new Vector3(sign*.14f,.43f,0),new Vector3(.19f,.62f,.19f));
+            }
+            var lib=root.AddComponent<AvatarPoseLibrary>();
+            lib.isInitialized=true;
+            lib.data=new AvatarPoseData{name="日常姿势"};
+            var win=CreateInstance<InspectorProbe>();
+            win.ShowPopup();
+            var skin=typeof(EditorGUIUtility).GetProperty("skinIndex",Static);
+            var original=skin.GetValue(null);
+            var styles=(EditorStyles[])typeof(EditorStyles).GetField("s_CachedStyles",Static).GetValue(null);
+            var saved=styles.ToArray();
+            var skins=Resources.FindObjectsOfTypeAll<GUISkin>().Where(s=>s.name=="LightSkin" || s.name=="DarkSkin").ToDictionary(s=>s.name,s=>Instantiate(s));
+            void Theme(object index)
+            {
+                skin.SetValue(null,index);
+                styles[(int)index]=null;
+                win.captureSkin=skins[(int)index==0?"LightSkin":"DarkSkin"];
+                win.Paint();
+            }
+            var clips=Enumerable.Range(0,8).Select(i=>new AnimationClip{name="Pose "+i}).ToArray();
+            try
+            {
+                var ui=win.inspector=(AvatarPoseLibraryEditor)Editor.CreateEditor(lib);
+                for(int i=0;i<clips.Length;i++)
+                    foreach(int sign in new[]{-1,1})
+                    {
+                        float angle=(i+1)*.7f+sign;
+                        AnimationUtility.SetEditorCurve(clips[i],EditorCurveBinding.FloatCurve("Arm"+sign,typeof(Transform),"m_LocalPosition.y"),
+                            AnimationCurve.Constant(0,1,1.2f+.25f*Mathf.Sin(angle)));
+                    }
+                foreach(int theme in new[]{1,0})
+                {
+                    Theme(theme);
+                    string label=EditorGUIUtility.isProSkin?"dark":"light";
+                    Debug.Log("INSPECTOR theme "+label);
+                    foreach(int w in theme==1?new[]{300,450,800}:new[]{450})
+                    {
+                        void Shot(string key,int h=690)=>win.Save(label+"-"+key,w,h);
+                        lib.data.categories.Clear();
+                        ui.query="";ui.notice="";ui.grid=false;ui.batch=false;
+                        ui.images.Clear();ui.pending=null;ui.Reindex();
+                        Shot("empty",238);
+                        var g=new PoseCategory{name="站姿"};
+                        var second=new PoseCategory{name="座りポーズ"};
+                        lib.data.categories.AddRange(new[]{g,second});
+                        var titles=new[]{"挥手","比心","伸懒腰","看向左侧","向前一步","侧坐","抱膝","休息"};
+                        for(int i=0;i<8;i++)
+                        {
+                            var pose=new PoseEntry{name=titles[i],animationClip=clips[i],autoThumbnail=true};
+                            (i<5?g:second).poses.Add(pose);
+                        }
+                        ui.Reindex();
+                        ui.Generate(g.poses.Take(4),false,false);
+                        ui.notice="新建 2 组，新增 8 项。跳过 0";
+                        Shot("list");
+                        ui.grid=true;
+                        Shot("grid");
+                        ui.grid=false;
+                        ui.notice="";
+                        ui.Select(1,false,false);
+                        Shot("detail",940);
+                        ui.Select(3,true,false);
+                        ui.batch=true;
+                        Shot("batch",958);
+                        ui.query="坐";ui.Reindex();
+                        Shot("search");
+                        ui.query="";ui.Reindex();
+                        ui.images[clips[0].GetInstanceID()]=new PreviewService.Frame(DynamicVariables.Settings.Menu.pose.thumbnail,"可能与构建不同，缺少手部道具");
+                        ui.images[clips[1].GetInstanceID()]=new PreviewService.Frame(null,"动画读取失败");
+                        Shot("warnings");
+                        ui.pending=new FolderImport.Plan{destination=g};
+                        ui.pending.missing.Add(g.poses[1]);
+                        ui.pending.groups.Add(second);
+                        ui.ShowDifferences();
+                        Shot("sync",430);
+                    }
+                }
+            }
+            finally
+            {
+                Array.Copy(saved,styles,styles.Length);
+                skin.SetValue(null,original);
+                typeof(EditorStyles).GetField("s_Current",Static).SetValue(null,saved[(int)original]);
+                foreach(var item in skins.Values) DestroyImmediate(item);
+                DestroyImmediate(win.inspector);
+                win.Close();
+                foreach(var clip in clips) DestroyImmediate(clip);
+                PreviewService.Clear();
+                DestroyImmediate(material);
+                DestroyImmediate(root);
+            }
+        }
+    }
+}

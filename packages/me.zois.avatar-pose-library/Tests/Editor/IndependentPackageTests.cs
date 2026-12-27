@@ -19,7 +19,7 @@ namespace Gcnwm.Tests
             var library = root.AddComponent<AvatarPoseLibrary>();
             library.data = new AvatarPoseData();
             library.isInitialized = true;
-            var frames = new List<(string, Texture2D)>();
+
             var guid = AssetDatabase.CreateFolder("Assets", "APLTest" + System.Guid.NewGuid().ToString("N"));
             var folder = AssetDatabase.GUIDToAssetPath(guid);
             Assert.IsTrue(folder.StartsWith("Assets/APLTest"));
@@ -34,11 +34,8 @@ namespace Gcnwm.Tests
                 import.GetMethod("Import", flags).Invoke(null, new object[] { library, new[] { folder } });
                 var group = library.data.categories[0];
                 Assert.AreEqual(clip, group.poses[0].animationClip);
-                var preview = import.Assembly.GetType("Gcnwm.AplFolderImport.GroupPreview", true);
-                preview.GetMethod("RenderGroup", flags).Invoke(null, new object[] {
-                    root.GetComponent<VRCAvatarDescriptor>(), library.data, group, frames, 0 });
-                Assert.AreEqual(1, frames.Count);
-                Assert.AreEqual(256, frames[0].Item2.width);
+                var images=PreviewService.Render(root.GetComponent<VRCAvatarDescriptor>(),DynamicVariables.GetCameraSettings(library.data),new[]{clip});
+                Assert.AreEqual(256,images[0].width);
                 Assert.IsTrue(library);
             }
             finally

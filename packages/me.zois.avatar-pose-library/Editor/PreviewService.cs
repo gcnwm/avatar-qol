@@ -274,6 +274,20 @@ namespace com.hhotatea.avatar_pose_library.editor
             return lost.Count == 0 ? null : "可能与构建不同，处理后缺少 " + string.Join(", ", lost);
         }
 
+        // Read only already-known keys. A cache miss here never starts avatar processing.
+        public static bool TryBorrow(GameObject avatar, string lens, AnimationClip clip, out Frame frame)
+        {
+            frame = default;
+            if (!clip || !owner || owner != avatar || !clipHashes.TryGetValue(clip, out var stamp) ||
+                stamp.dirty != EditorUtility.GetDirtyCount(clip)) return false;
+            var key = Hash128.Compute(clip.GetInstanceID() + lens + stamp.hash);
+            if (!cache.TryGetValue(key, out var entry) || !entry.frame.Image) return false;
+            frame = entry.frame;
+            recent.Remove(entry.node);
+            recent.AddFirst(entry.node);
+            return true;
+        }
+
         public static Texture2D[] Render(VRCAvatarDescriptor avatar, CameraSettings camera,
             IReadOnlyList<AnimationClip> clips, Func<int, bool> cancel = null, bool refresh = false)
             => RenderFrames(avatar, camera, clips, cancel, refresh).Select(f => f.Image).ToArray();

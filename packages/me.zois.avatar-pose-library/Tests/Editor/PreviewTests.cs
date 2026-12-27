@@ -471,10 +471,10 @@ namespace Gcnwm.Tests
             Assert.IsTrue(result[0].Image && result[1].Failed && result[2].Image);
             Service.Render(avatar,lens,clips);
             Assert.AreEqual(start+3,Service.Shots);
-            var type = Type.GetType("Gcnwm.AplFolderImport.GroupPreview, Gcnwm.AplFolderImport.Editor",true);
             int baked = Service.Bakes;
             typeof(Service).GetMethod("ReleaseScene",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static).Invoke(null,null);
-            var window = (EditorWindow)ScriptableObject.CreateInstance(type);
+            var library = root.AddComponent<AvatarPoseLibrary>();
+            var window = UnityEditor.Editor.CreateEditor(library);
             Object.DestroyImmediate(window);
             Service.Render(avatar,lens,clips);
             Assert.AreEqual(baked,Service.Bakes);

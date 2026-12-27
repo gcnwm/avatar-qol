@@ -8,107 +8,111 @@ using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.editor;
 using com.hhotatea.avatar_pose_library.logic;
 using com.hhotatea.avatar_pose_library.model;
+using Object = UnityEngine.Object;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.hhotatea.avatar-pose-library.Tests.Editor")]
 namespace Gcnwm.AplFolderImport
 {
-    [InitializeOnLoad]
     internal static class FolderImport
     {
-        static FolderImport() => Editor.finishedDefaultHeaderGUI += Draw;
-
-        private static void Draw(Editor editor)
+        internal sealed class Plan
         {
-            if (editor.targets.Length != 1 || !(editor.target is GameObject go)
-                || !go.TryGetComponent<AvatarPoseLibrary>(out var library)
-                || EditorUtility.IsPersistent(go) || !GUI.enabled) return;
-
-            if (go.GetComponents<AvatarPoseLibrary>().Length > 1)
+            public readonly List<PoseCategory> groups = new();
+            public readonly List<PoseEntry> missing = new();
+            public PoseCategory destination;
+            public int duplicates, empty, nested, unsupported;
+            public int Added => groups.Sum(g => g.poses.Count);
+            public IEnumerable<PoseEntry> Entries => groups.SelectMany(g => g.poses);
+            public string Summary => Strings.Summary(destination==null?groups.Count:0,Added,duplicates,empty,nested,unsupported);
+            public void Apply(AvatarPoseLibrary library)
             {
-                EditorGUILayout.HelpBox("请使用目标 AvatarPoseLibrary 组件右键菜单中的 Import Pose Folder。", MessageType.Info);
-                return;
+                if (Added == 0) return;
+                Edit(library, () => {
+                    if (destination == null) library.data.categories.AddRange(groups);
+                    else destination.poses.AddRange(Entries);
+                });
             }
-
-            var area = EditorGUILayout.GetControlRect(false, 36);
-            GUI.Box(area, "APL  ·  拖入 Project 文件夹创建姿势组（含子目录）", EditorStyles.helpBox);
-            if (GUILayout.Button("MA 整组预览…")) GroupPreview.Open(library);
-            var e = Event.current;
-            if (!area.Contains(e.mousePosition) ||
-                (e.type != EventType.DragUpdated && e.type != EventType.DragPerform)) return;
-
-            var folders = DragAndDrop.objectReferences.Select(obj => AssetDatabase.GetAssetPath(obj))
-                .Where(AssetDatabase.IsValidFolder).Distinct().ToArray();
-            if (folders.Length == 0) return;
-            DragAndDrop.visualMode = DragAndDropVisualMode.Copy;
-            if (e.type == EventType.DragPerform)
-            {
-                DragAndDrop.AcceptDrag();
-                Import(library, folders);
-                editor.Repaint();
-            }
-            e.Use();
         }
 
-        [MenuItem("CONTEXT/AvatarPoseLibrary/Import Pose Folder")]
-        private static void ChooseFolder(MenuCommand command)
+        public static void Edit(AvatarPoseLibrary library, Action change)
         {
-            var path = EditorUtility.OpenFolderPanel("Import Pose Folder", Application.dataPath, "");
-            if (string.IsNullOrEmpty(path)) return;
-            var relative = FileUtil.GetProjectRelativePath(path);
-            if (!AssetDatabase.IsValidFolder(relative))
-            {
-                EditorUtility.DisplayDialog("APL", "请选择项目 Assets 内的文件夹。", "OK");
-                return;
-            }
-            Import((AvatarPoseLibrary)command.context, new[] { relative });
-        }
-
-        internal static void Import(AvatarPoseLibrary library, IEnumerable<string> folders)
-        {
-            if (!library || EditorUtility.IsPersistent(library) || !library.isInitialized || library.data == null)
-            {
-                EditorUtility.DisplayDialog("APL", "请先在场景或 Prefab 模式中点击组件上的 Initialize pose library。", "OK");
-                return;
-            }
-
-            var menu = DynamicVariables.Settings.Menu;
-            var groups = new List<PoseCategory>();
-            foreach (var folder in folders.Distinct())
-            {
-                var group = new PoseCategory { name = Path.GetFileName(folder), thumbnail = menu.category.thumbnail };
-                foreach (var clip in Clips(folder))
-                {
-                    bool moving = MotionBuilder.IsMoveAnimation(clip);
-                    group.poses.Add(new PoseEntry
-                    {
-                        name = string.Empty, animationClip = clip, autoThumbnail = true,
-                        thumbnail = menu.pose.thumbnail,
-                        tracking = new TrackingSetting
-                        {
-                            locomotion = false, motionSpeed = moving ? 1f : 0f,
-                            loop = !moving || MotionBuilder.IsLoopAnimation(clip)
-                        }
-                    });
-                }
-                if (group.poses.Count > 0) groups.Add(group);
-                else Debug.LogWarning($"APL 跳过空目录，未找到动画片段：{folder}", library);
-            }
-            if (groups.Count == 0) return;
-
-            Undo.RegisterCompleteObjectUndo(library, "Import Pose Folders");
-            library.data.categories.AddRange(groups);
+            Undo.RegisterCompleteObjectUndo(library, Strings.Edit);
+            change();
             PrefabUtility.RecordPrefabInstancePropertyModifications(library);
             EditorUtility.SetDirty(library);
         }
 
-        private static IEnumerable<AnimationClip> Clips(string folder)
+        internal static void Import(AvatarPoseLibrary library, IEnumerable<string> folders) =>
+            Scan(folders.Select(AssetDatabase.LoadMainAssetAtPath),null,false).Apply(library);
+
+        static string Key(AnimationClip clip) => clip && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(clip,out string guid,out long id)
+            ? guid + ":" + id : null;
+
+        static IEnumerable<AnimationClip> Clips(string path) =>
+            AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>()
+                .Where(c => c && !c.name.StartsWith("__preview__",StringComparison.Ordinal));
+
+        public static Plan Scan(IEnumerable<Object> input, PoseCategory destination, bool split)
         {
-            return AssetDatabase.FindAssets("t:AnimationClip", new[] { folder })
-                .Select(AssetDatabase.GUIDToAssetPath).Distinct()
-                .OrderBy(path => path, StringComparer.Ordinal)
-                .SelectMany(path => AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>()
-                    .Where(clip => clip && !clip.name.StartsWith("__preview__", StringComparison.Ordinal))
-                    .OrderBy(clip => clip.name, StringComparer.Ordinal))
-                .Distinct();
+            var plan = new Plan { destination = destination };
+            var seen = new HashSet<string>();
+            var existing = new HashSet<string>();
+            if (destination != null)
+                foreach (var p in destination.poses) existing.Add(Key(p.animationClip));
+            var menu = DynamicVariables.Settings.Menu;
+            var order = Comparer<string>.Create(EditorUtility.NaturalCompare);
+            void Add(string title, IEnumerable<AnimationClip> clips)
+            {
+                var group = new PoseCategory { name=title, thumbnail=menu.category.thumbnail };
+                foreach (var clip in clips.OrderBy(c=>c.name,order).ThenBy(AssetDatabase.GetAssetPath,order))
+                {
+                    string key = Key(clip);
+                    if (key == null) { plan.unsupported++; continue; }
+                    if (!seen.Add(key) || existing.Contains(key)) { plan.duplicates++; continue; }
+                    bool moving = MotionBuilder.IsMoveAnimation(clip);
+                    group.poses.Add(new PoseEntry {
+                        animationClip=clip, name="", autoThumbnail=true, thumbnail=menu.pose.thumbnail,
+                        tracking=new TrackingSetting { locomotion=false, motionSpeed=moving?1:0,
+                            loop=!moving || MotionBuilder.IsLoopAnimation(clip) }
+                    });
+                }
+                if (group.poses.Count > 0) plan.groups.Add(group);
+            }
+            var items = input.Where(o=>o).ToArray();
+            var folders = items.Select(AssetDatabase.GetAssetPath).Where(AssetDatabase.IsValidFolder)
+                .OrderBy(x=>x.Length).ThenBy(x=>x,order).ToList();
+            var roots = new List<string>();
+            foreach (var folder in folders)
+            {
+                if (roots.Any(f=>folder==f || folder.StartsWith(f+"/",StringComparison.Ordinal)))
+                { plan.nested++; continue; }
+                roots.Add(folder);
+                var paths = AssetDatabase.FindAssets("t:AnimationClip t:Model",new[]{folder})
+                    .Select(AssetDatabase.GUIDToAssetPath).Distinct().OrderBy(x=>x,order);
+                var clips = paths.SelectMany(Clips).ToArray();
+                if (clips.Length == 0) { plan.empty++; continue; }
+                if (split && destination == null)
+                    foreach (var part in clips.GroupBy(c=>Path.GetDirectoryName(AssetDatabase.GetAssetPath(c))))
+                        Add(Path.GetFileName(part.Key),part);
+                else Add(Path.GetFileName(folder),clips);
+            }
+            var loose = new List<AnimationClip>();
+            foreach (var obj in items)
+            {
+                var path = AssetDatabase.GetAssetPath(obj);
+                if (AssetDatabase.IsValidFolder(path)) continue;
+                if (obj is AnimationClip clip) loose.Add(clip);
+                else
+                {
+                    var sub = string.IsNullOrEmpty(path) ? Array.Empty<AnimationClip>() : Clips(path).ToArray();
+                    if (sub.Length == 0) plan.unsupported++;
+                    loose.AddRange(sub);
+                }
+            }
+            Add(Strings.Loose,loose);
+            if (destination != null)
+                plan.missing.AddRange(destination.poses.Where(p=>!seen.Contains(Key(p.animationClip))));
+            return plan;
         }
     }
 }

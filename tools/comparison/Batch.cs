@@ -68,6 +68,10 @@ public sealed class Batch : ICallbacks
                 case "stopped":
                     if (Lifecycle(stage)) return;
                     break;
+                case "ui":
+                    Type.GetType("Gcnwm.Tests.InspectorProbe, com.hhotatea.avatar-pose-library.Tests.Editor",true)
+                        .GetMethod("Run").Invoke(null,null);
+                    break;
                 case "tests":
                     api = ScriptableObject.CreateInstance<TestRunnerApi>();
                     api.RegisterCallbacks(new Batch());
@@ -116,6 +120,15 @@ public sealed class Batch : ICallbacks
         if (stage == "reloaded") Verify("reload");
         var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Input/Avatar.unity");
         var avatar = scene.GetRootGameObjects().Single().GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>();
+        foreach (var library in avatar.GetComponentsInChildren<com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary>())
+        {
+            var json = EditorJsonUtility.ToJson(library);
+            var editor = Editor.CreateEditor(library);
+            UnityEngine.Object.DestroyImmediate(editor);
+            if (scene.isDirty || EditorJsonUtility.ToJson(library) != json)
+                throw new Exception("Opening the Inspector changed scene data");
+        }
+        Debug.Log("Inspector clean on scene open");
         void Render()
         {
             var result = (Texture2D[])type.GetMethod("Render").Invoke(null, new object[] { avatar,

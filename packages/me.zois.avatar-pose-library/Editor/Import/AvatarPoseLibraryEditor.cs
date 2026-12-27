@@ -1,0 +1,537 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using VRC.SDK3.Avatars.Components;
+using com.hhotatea.avatar_pose_library.component;
+using com.hhotatea.avatar_pose_library.model;
+using Gcnwm.AplFolderImport;
+using Object = UnityEngine.Object;
+
+namespace com.hhotatea.avatar_pose_library.editor
+{
+    [CustomEditor(typeof(AvatarPoseLibrary))]
+    public sealed class AvatarPoseLibraryEditor : Editor
+    {
+        AvatarPoseLibrary Library => (AvatarPoseLibrary)target;
+        AvatarPoseData Data => Library.data;
+        internal readonly List<(PoseCategory group, PoseEntry pose)> rows = new();
+        internal readonly HashSet<PoseEntry> selected = new();
+        internal readonly Dictionary<int,PreviewService.Frame> images = new();
+        readonly HashSet<PoseEntry> missing = new();
+        readonly HashSet<PoseCategory> collapsed = new();
+        internal FolderImport.Plan pending;
+        internal PoseCategory current;
+        internal PoseEntry detail;
+        internal bool grid, advanced, groupOptions, split, automatic, batch;
+        internal string query="", notice="", prefix=Strings.Pose;
+        internal Vector2 scroll;
+        internal int visible;
+        Vector2 diffScroll;
+        int anchor=-1, version;
+        bool queued;
+        string[] differences;
+        float speed=1;
+        const string DragKey="APL.Selected";
+        static string Name(PoseEntry p)=>p.GetDisplayName(p.animationClip ? p.animationClip.name : Strings.NoClip);
+        static readonly string[] Toggles = {
+            "enableHeightParam","enableSpeedParam","enableMirrorParam","enableTrackingParam","enableDeepSync",
+            "enablePoseSpace","enableUseCache","enableLocomotionAnimator","enableFxAnimator"
+        };
+        static Dictionary<string,string> Labels => Strings.Labels;
+
+        void OnEnable()
+        {
+            Undo.undoRedoPerformed += ResetView;
+            Reindex();
+        }
+        void OnDisable()
+        {
+            Undo.undoRedoPerformed -= ResetView;
+            version++;
+        }
+        void ResetView()
+        {
+            if (!this || !target) return;
+            current=null;
+            collapsed.Clear();
+            missing.Clear();
+            pending=null;
+            Reindex();
+            Repaint();
+        }
+        internal void Reindex()
+        {
+            version++;
+            rows.Clear();
+            selected.Clear();
+            detail=null;
+            anchor=-1;
+            scroll=Vector2.zero;
+            if (Data?.categories==null) return;
+            if (!Data.categories.Contains(current)) current=Data.categories.FirstOrDefault();
+            foreach (var group in Data.categories)
+            {
+                bool all = query.Length==0 || Contains(group.name);
+                rows.Add((group,null));
+                int start=rows.Count;
+                if (!collapsed.Contains(group) || query.Length>0)
+                    foreach (var pose in group.poses)
+                        if (all || Contains(Name(pose)) || (pose.animationClip && Contains(pose.animationClip.name)))
+                            rows.Add((group,pose));
+                if (!all && rows.Count==start) rows.RemoveAt(start-1);
+            }
+            bool Contains(string value)=>value?.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
+        }
+
+        void Later(Action work)
+        {
+            EditorApplication.delayCall += () => {
+                if (!this || !target) return;
+                try { work(); }
+                catch (Exception e) { notice=e.Message; }
+                Repaint();
+            };
+        }
+        void Edit(Action change)
+        {
+            FolderImport.Edit(Library,change);
+            pending=null;
+            Reindex();
+            Repaint();
+        }
+
+        internal void Sync(bool join)
+        {
+            var others=Library.GetComponentMember().Where(x=>x!=Library).ToArray();
+            if (others.Length==0) return;
+            var from=join ? others[0] : Library;
+            foreach (var to in join ? new[]{Library} : others)
+                FolderImport.Edit(to,()=>{
+                    foreach (var key in Toggles)
+                    {
+                        var field=typeof(AvatarPoseData).GetField(key);
+                        field.SetValue(to.data,field.GetValue(from.data));
+                    }
+                });
+        }
+
+        internal void Select(int index,bool range,bool toggle)
+        {
+            if (!toggle && !range) selected.Clear();
+            if (range && anchor>=0)
+            {
+                for(int i=Math.Min(anchor,index);i<=Math.Max(anchor,index);i++)
+                    if(rows[i].pose!=null) selected.Add(rows[i].pose);
+            }
+            else
+            {
+                var p=rows[index].pose;
+                if (!toggle || !selected.Remove(p)) selected.Add(p);
+                anchor=index;
+            }
+            current=rows[index].group;
+            detail=selected.Count==1?selected.First():null;
+        }
+
+        internal void ChangeSelection(Action<PoseEntry,int> apply)
+        {
+            int i=0;
+            Edit(()=>{
+                foreach(var group in Data.categories)
+                    foreach(var pose in group.poses)
+                        if(selected.Contains(pose)) apply(pose,++i);
+            });
+        }
+        internal void Move(PoseCategory dest,PoseEntry before)
+        {
+            if (before!=null && selected.Contains(before)) return;
+            Edit(()=>{
+                var moving=Data.categories.SelectMany(g=>g.poses).Where(selected.Contains).ToArray();
+                foreach(var group in Data.categories) group.poses.RemoveAll(selected.Contains);
+                dest.poses.InsertRange(before==null ? dest.poses.Count : dest.poses.IndexOf(before),moving);
+            });
+        }
+        internal void DeleteSelection()=>Edit(()=>{
+            foreach(var group in Data.categories) group.poses.RemoveAll(selected.Contains);
+        });
+
+        internal void Receive(Object[] items, PoseCategory dest, bool sync)
+        {
+            var plan=FolderImport.Scan(items,dest,split);
+            if(sync)
+            {
+                pending=plan;
+                ShowDifferences();
+                diffScroll=Vector2.zero;
+                return;
+            }
+            plan.Apply(Library);
+            notice=plan.Summary;
+            query="";
+            if (dest!=null) collapsed.Remove(dest);
+            pending=null;
+            Reindex();
+        }
+        internal void ShowDifferences() => differences=pending.Entries.Select(p=>"＋  "+Name(p))
+            .Concat(pending.missing.Select(p=>Strings.Keep+Name(p))).ToArray();
+
+        internal void Confirm()
+        {
+            missing.RemoveWhere(p=>pending.destination.poses.Contains(p));
+            missing.UnionWith(pending.missing);
+            pending.Apply(Library);
+            notice=pending.Summary+Strings.Kept+pending.missing.Count+Strings.Items;
+            pending=null;
+            Reindex();
+        }
+        void Folder(PoseCategory dest)
+        {
+            string path=EditorUtility.OpenFolderPanel(Strings.ChooseFolder,Application.dataPath,"");
+            if(string.IsNullOrEmpty(path)) return;
+            var relative=FileUtil.GetProjectRelativePath(path);
+            if(!AssetDatabase.IsValidFolder(relative)) { notice=Strings.InvalidFolder;return; }
+            Receive(new[]{AssetDatabase.LoadMainAssetAtPath(relative)},dest,dest!=null);
+        }
+        void Drop(Rect rect,PoseCategory group,PoseEntry before=null)
+        {
+            var e=Event.current;
+            if(!rect.Contains(e.mousePosition) || (e.type!=EventType.DragUpdated && e.type!=EventType.DragPerform)) return;
+            bool move=ReferenceEquals(DragAndDrop.GetGenericData(DragKey),this);
+            if(move && group==null) return;
+            DragAndDrop.visualMode=move?DragAndDropVisualMode.Move:DragAndDropVisualMode.Copy;
+            if(e.type==EventType.DragPerform)
+            {
+                DragAndDrop.AcceptDrag();
+                var items=DragAndDrop.objectReferences;
+                Later(()=>{if(move) Move(group,before); else Receive(items,group,false);});
+            }
+            e.Use();
+        }
+
+        internal void Generate(IEnumerable<PoseEntry> poses,bool force=false,bool progress=true)
+        {
+            var avatar=Library.GetComponentInParent<VRCAvatarDescriptor>(true);
+            if(!avatar || EditorUtility.IsPersistent(avatar)) { notice=Strings.SceneOnly; return; }
+            var clips=poses.Where(p=>p?.animationClip).Select(p=>p.animationClip).Distinct().ToArray();
+            var lens=DynamicVariables.GetCameraSettings(Data);
+            if(force) { PreviewService.Clear(); images.Clear(); }
+            try
+            {
+                for(int offset=0;offset<clips.Length;offset+=PreviewService.PageSize)
+                {
+                    var page=clips.Skip(offset).Take(PreviewService.PageSize).ToArray();
+                    var result=PreviewService.RenderFrames(avatar,lens,page,i=>progress &&
+                        EditorUtility.DisplayCancelableProgressBar(Strings.Generate,i+offset==0?Strings.Preparing:
+                            Strings.Progress(offset+i+1,clips.Length),(float)(offset+i)/clips.Length));
+                    for(int j=0;j<page.Length;j++) images[page[j].GetInstanceID()]=result[j];
+                }
+                notice=clips.Length==0?Strings.EmptyClips:Strings.Processed(clips.Length);
+            }
+            catch(OperationCanceledException) { notice=Strings.Cancelled; }
+            finally { if(progress) EditorUtility.ClearProgressBar(); }
+        }
+
+        readonly List<(int start,int count,float y,float height)> lines=new();
+        int columns,layoutVersion=-1;
+        bool layoutGrid;
+        float total;
+        void LayoutRows(int cols)
+        {
+            if(cols==columns && layoutVersion==version && layoutGrid==grid) return;
+            layoutGrid=grid;
+            layoutVersion=version;
+            columns=cols;
+            lines.Clear();
+            total=0;
+            for(int i=0;i<rows.Count;)
+            {
+                bool header=rows[i].pose==null;
+                int n=1;
+                if (!header) while(n<cols && i+n<rows.Count && rows[i+n].pose!=null) n++;
+                float h=header?30:grid?130:54;
+                lines.Add((i,n,total,h));
+                total+=h;
+                i+=n;
+            }
+        }
+
+        void Browser()
+        {
+            var area=GUILayoutUtility.GetRect(10,detail==null?354:200,GUILayout.ExpandWidth(true));
+            if(Event.current.type==EventType.Layout) return;
+            float width=area.width-17;
+            LayoutRows(grid?Math.Max(1,(int)(width/114)):1);
+            scroll=GUI.BeginScrollView(area,scroll,new Rect(0,0,width,total),false,true);
+            visible=0;
+            var todo=new List<PoseEntry>();
+            var avatar=Library.GetComponentInParent<VRCAvatarDescriptor>(true);
+            string lens=avatar ? JsonUtility.ToJson(DynamicVariables.GetCameraSettings(Data)) : "";
+            int lo=0,hi=lines.Count;
+            while(lo<hi)
+            {
+                int mid=(lo+hi)/2;
+                if(lines[mid].y+lines[mid].height<=scroll.y) lo=mid+1;
+                else hi=mid;
+            }
+            for(int k=lo;k<lines.Count && lines[k].y<scroll.y+area.height;k++)
+            {
+                var line=lines[k];
+                for(int j=0;j<line.count;j++)
+                {
+                    int i=line.start+j;
+                    var (g,p)=rows[i];
+                    var rect=new Rect(j*width/columns,line.y,p==null?width:width/columns,line.height-2);
+                    Drop(rect,g,p);
+                    if(p==null)
+                    {
+                        EditorGUI.DrawRect(rect,new Color(.5f,.5f,.5f,.23f));
+                        if(GUI.Button(new Rect(0,rect.y,rect.width-103,27),
+                            new GUIContent((collapsed.Contains(g)?"＋  ":"－  ")+g.name+"  ·  "+g.poses.Count,g.name),new GUIStyle(EditorStyles.boldLabel){alignment=TextAnchor.MiddleLeft}))
+                            Later(()=>{if(!collapsed.Remove(g))collapsed.Add(g);Reindex();});
+                        if(GUI.Button(new Rect(width-102,rect.y,50,27),Strings.Group,EditorStyles.miniButton))
+                            Later(()=>{current=g;groupOptions=true;});
+                        if(GUI.Button(new Rect(width-51,rect.y,51,27),Strings.Sync,EditorStyles.toolbarButton))
+                            Later(()=>Folder(g));
+                        continue;
+                    }
+                    visible++;
+                    bool known=images.TryGetValue(p.animationClip ? p.animationClip.GetInstanceID():0,out var frame);
+                    if(!known && avatar && PreviewService.TryBorrow(avatar.gameObject,lens,p.animationClip,out frame))
+                    {
+                        images[p.animationClip.GetInstanceID()]=frame;
+                        known=true;
+                    }
+                    string state=!p.animationClip?Strings.NoClip:missing.Contains(p)?Strings.Missing:
+                        !known?Strings.Waiting:!frame.Image?(frame.Warning==null?Strings.Waiting:Strings.Failed):
+                        frame.Warning!=null?Strings.Warning:PreviewService.PossiblyStale?Strings.Stale:Strings.Ready;
+                    if(automatic && avatar && !EditorUtility.IsPersistent(avatar) && p.animationClip && state==Strings.Waiting) todo.Add(p);
+                    if(selected.Contains(p)) EditorGUI.DrawRect(rect,new Color(.17f,.53f,.87f,.38f));
+                    else if(i%2==0) EditorGUI.DrawRect(rect,new Color(.5f,.5f,.5f,.09f));
+                    float size=grid?82:46;
+                    var tile=new Rect(rect.x+(grid?(rect.width-size)/2:4),rect.y+3,size,size);
+                    EditorGUI.DrawRect(tile,new Color(.48f,.48f,.48f,.18f));
+                    var texture=frame.Image?frame.Image:!p.autoThumbnail?p.thumbnail:null;
+                    if(texture) GUI.DrawTexture(tile,texture,ScaleMode.ScaleToFit);
+                    else GUI.Label(tile,"—",EditorStyles.centeredGreyMiniLabel);
+                    var text=new Rect(rect.x+(grid?6:58),rect.y+(grid?86:6),rect.width-(grid?12:92),20);
+                    string title=(selected.Contains(p)?"✓ ":"")+Name(p);
+                    GUI.Label(text,new GUIContent(title,title),grid?new GUIStyle(EditorStyles.boldLabel){alignment=TextAnchor.MiddleCenter}:EditorStyles.boldLabel);
+                    text.y+=19;
+                    GUI.Label(text,new GUIContent(state,frame.Warning??state),grid?new GUIStyle(EditorStyles.label){alignment=TextAnchor.MiddleCenter}:EditorStyles.label);
+                    if(!grid && GUI.Button(new Rect(rect.xMax-33,rect.y+11,32,26),Strings.Locate,EditorStyles.miniButton))
+                        EditorGUIUtility.PingObject(p.animationClip);
+                    var e=Event.current;
+                    if(!rect.Contains(e.mousePosition)) continue;
+                    if(e.type==EventType.MouseDown && e.button==0)
+                    {
+                        if(!selected.Contains(p) || e.shift || e.control || e.command) Select(i,e.shift,e.control||e.command);
+                        e.Use();
+                        Repaint();
+                    }
+                    if(e.type==EventType.MouseDrag && selected.Contains(p))
+                    {
+                        DragAndDrop.PrepareStartDrag();
+                        DragAndDrop.SetGenericData(DragKey,this);
+                        DragAndDrop.StartDrag(Strings.Move);
+                        e.Use();
+                    }
+                }
+            }
+            GUI.EndScrollView();
+            if(todo.Count>0 && !queued && automatic && !AnimationMode.InAnimationMode() && !EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                queued=true;
+                Later(()=>{try { if(automatic) Generate(todo); } catch { automatic=false;throw; } finally {queued=false;}});
+            }
+        }
+
+        void Fields(SerializedProperty parent,params string[] keys)
+        {
+            foreach(var key in keys)
+            {
+                var prop=parent.FindPropertyRelative(key);
+                if(key=="writeDefaultType")
+                {
+                    int value=EditorGUILayout.Popup(Labels[key],prop.enumValueIndex,new[]{Strings.Match,Strings.On,Strings.Off});
+                    if(value!=prop.enumValueIndex) prop.enumValueIndex=value;
+                }
+                else EditorGUILayout.PropertyField(prop,new GUIContent(Labels[key]));
+            }
+        }
+        void Settings()
+        {
+            serializedObject.Update();
+            var lib=serializedObject.FindProperty("data");
+            EditorGUI.BeginChangeCheck();
+            Fields(lib,"name");
+            bool join=EditorGUI.EndChangeCheck();
+            bool sync=false;
+            if(advanced)
+            {
+                Fields(lib,"thumbnail","target","settings","parameterOverride","writeDefaultType");
+                EditorGUI.BeginChangeCheck();
+                Fields(lib,Toggles);
+                sync=EditorGUI.EndChangeCheck();
+                Fields(lib,"enableAutoResetAnim","suppressAdditiveAnimator","debugForceBuildError");
+                if(GUILayout.Button(Strings.Presets))
+                {
+                    var menu=new GenericMenu();
+                    foreach(var preset in DynamicVariables.Settings.SettingsPresets)
+                        menu.AddItem(new GUIContent(preset.defaultName),false,()=>{Edit(()=>preset.Apply(Data));Sync(false);});
+                    menu.ShowAsContext();
+                }
+            }
+            if(serializedObject.ApplyModifiedProperties())
+            {
+                if(join || sync) Sync(join);
+                images.Clear();
+            }
+        }
+        void Detail()
+        {
+            if(current==null || (!groupOptions && detail==null)) return;
+            serializedObject.Update();
+            var groups=serializedObject.FindProperty("data.categories");
+            int index=Data.categories.IndexOf(current);
+            if(index<0) return;
+            var group=groups.GetArrayElementAtIndex(index);
+            if(groupOptions)
+            {
+                EditorGUILayout.LabelField(Strings.Group,EditorStyles.boldLabel);
+                Fields(group,"name","thumbnail","target");
+                if(GUILayout.Button(Strings.GenerateGroup)) Later(()=>Generate(current.poses));
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button(Strings.Up) && index>0) Later(()=>Edit(()=>Data.categories.Reverse(index-1,2)));
+                if(GUILayout.Button(Strings.Down) && index+1<Data.categories.Count) Later(()=>Edit(()=>Data.categories.Reverse(index,2)));
+                if(GUILayout.Button(Strings.DeleteGroup)) Later(()=>{if(EditorUtility.DisplayDialog(Strings.DeleteGroup,current.name,Strings.Delete,Strings.Cancel)) Edit(()=>Data.categories.Remove(current));});
+                if(GUILayout.Button(Strings.Done)) groupOptions=false;
+                GUILayout.EndHorizontal();
+            }
+            int pos=current.poses.IndexOf(detail);
+            if(detail!=null && pos>=0)
+            {
+                var item=group.FindPropertyRelative("poses").GetArrayElementAtIndex(pos);
+                EditorGUILayout.LabelField(Strings.Details,EditorStyles.boldLabel);
+                Fields(item,"name","animationClip","autoThumbnail","thumbnail");
+                var tracking=item.FindPropertyRelative("tracking");
+                Fields(tracking,"loop","motionSpeed");
+                Fields(item,"beforeAnimationClip","afterAnimationClip","audioClip","target");
+                EditorGUILayout.LabelField(Strings.Tracking,EditorStyles.boldLabel);
+                Fields(tracking,"head","arm","foot","finger","locomotion","fx");
+                if(GUILayout.Button(Strings.LocateClip)) EditorGUIUtility.PingObject(detail.animationClip);
+            }
+            if(serializedObject.ApplyModifiedProperties() && query.Length>0) Later(Reindex);
+        }
+
+        void Batch()
+        {
+            if(selected.Count==0) return;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(Strings.Selected(selected.Count));
+            if(GUILayout.Button(Strings.Batch)) batch=!batch;
+            if(GUILayout.Button(Strings.Delete)) Later(DeleteSelection);
+            if(GUILayout.Button(Strings.Deselect)) Later(()=>{selected.Clear();detail=null;});
+            GUILayout.EndHorizontal();
+            if(!batch)return;
+            GUILayout.BeginHorizontal();
+            prefix=EditorGUILayout.TextField(prefix,GUILayout.MinWidth(36));
+            if(GUILayout.Button(Strings.Rename)) Later(()=>ChangeSelection((p,i)=>p.name=prefix+i.ToString("00")));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            speed=EditorGUILayout.FloatField(speed,GUILayout.MinWidth(36));
+            if(GUILayout.Button(Strings.SetSpeed)) Later(()=>ChangeSelection((p,i)=>p.tracking.motionSpeed=speed));
+            GUILayout.EndHorizontal();
+            foreach(string field in new[]{"loop","autoThumbnail","head","arm","foot","finger","locomotion","fx"})
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(Labels[field],GUILayout.Width(84));
+                foreach(bool value in new[]{true,false})
+                    if(GUILayout.Button(value?Strings.EnableAll:Strings.DisableAll))
+                        Later(()=>ChangeSelection((p,i)=>{
+                            if(field=="autoThumbnail") p.autoThumbnail=value;
+                            else typeof(TrackingSetting).GetField(field).SetValue(p.tracking,value);
+                        }));
+                GUILayout.EndHorizontal();
+            }
+        }
+
+        public override void OnInspectorGUI()
+        {
+            float old=EditorGUIUtility.labelWidth;
+            try { EditorGUIUtility.labelWidth=100; Draw(); }
+            finally { EditorGUIUtility.labelWidth=old; }
+        }
+        void Draw()
+        {
+            if(!Library.isInitialized || Data==null)
+            {
+                EditorGUILayout.HelpBox(Strings.Welcome,MessageType.Info);
+                if(GUILayout.Button(Strings.Initialize)) Edit(()=>{
+                    Library.data??=new AvatarPoseData();
+                    if(string.IsNullOrEmpty(Data.name) && Data.categories.Count==0 && !Data.thumbnail)
+                    {
+                        Data.name=DynamicVariables.Settings.Menu.main.title;
+                        Data.thumbnail=DynamicVariables.Settings.Menu.main.thumbnail;
+                    }
+                    Library.isInitialized=true;
+                });
+                return;
+            }
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(Strings.Title(Data.categories.Count),EditorStyles.boldLabel);
+            advanced=GUILayout.Toggle(advanced,Strings.Advanced,EditorStyles.miniButton,GUILayout.Width(80));
+            GUILayout.EndHorizontal();
+            Settings();
+            var drop=EditorGUILayout.GetControlRect(false,40);
+            GUI.Box(drop,GUIContent.none,EditorStyles.helpBox);
+            GUI.Label(drop,Strings.Drop,new GUIStyle(EditorStyles.boldLabel){alignment=TextAnchor.MiddleCenter});
+            Drop(drop,null);
+            GUILayout.BeginHorizontal();
+            split=GUILayout.Toggle(split,Strings.Split,GUILayout.Width(96));
+            if(GUILayout.Button(Strings.Pick)) Later(()=>Folder(null));
+            if(GUILayout.Button(Strings.CreateGroup)) Later(()=>Edit(()=>Data.categories.Add(new PoseCategory{name=Strings.NewGroup})));
+            GUILayout.EndHorizontal();
+            if(notice!="") EditorGUILayout.HelpBox(notice,MessageType.None);
+            if(pending!=null)
+            {
+                EditorGUILayout.LabelField(Strings.SyncTitle+pending.destination.name,EditorStyles.boldLabel);
+                EditorGUILayout.HelpBox(Strings.Changes(pending.Added,pending.missing.Count),MessageType.Info);
+                diffScroll=EditorGUILayout.BeginScrollView(diffScroll,GUILayout.Height(90));
+                foreach(string line in differences) GUILayout.Label(line);
+                EditorGUILayout.EndScrollView();
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button(Strings.Cancel)) pending=null;
+                if(GUILayout.Button(Strings.Append)) Later(Confirm);
+                GUILayout.EndHorizontal();
+                return;
+            }
+            if(Data.categories.Count==0) return;
+            GUILayout.Space(4);
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button(Strings.Generate)) Later(()=>Generate(selected.Count>0?selected:rows.Select(r=>r.pose)));
+            if(GUILayout.Button(Strings.Refresh)) Later(()=>Generate(rows.Select(r=>r.pose),true));
+            if(GUILayout.Button(Strings.Clear)) { PreviewService.Clear(); images.Clear();notice=""; }
+            GUILayout.EndHorizontal();
+            automatic=GUILayout.Toggle(automatic,Strings.Auto);
+            if(AnimationMode.InAnimationMode() || EditorApplication.isPlayingOrWillChangePlaymode)
+                EditorGUILayout.HelpBox(Strings.Playing,MessageType.Info);
+            GUILayout.BeginHorizontal();
+            string next=EditorGUILayout.TextField(query,EditorStyles.toolbarSearchField,GUILayout.MinWidth(40));
+            if(next!=query) { query=next; Later(Reindex); }
+            grid=GUILayout.Toolbar(grid?1:0,new[]{Strings.List,Strings.Grid},GUILayout.Width(102))==1;
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button(Strings.SelectAll)) Later(()=>{selected.UnionWith(rows.Where(r=>r.pose!=null).Select(r=>r.pose));detail=null;});
+            if(GUILayout.Button(Strings.Expand)) Later(()=>{collapsed.Clear();Reindex();});
+            if(GUILayout.Button(Strings.Collapse)) Later(()=>{collapsed.UnionWith(Data.categories);Reindex();});
+            GUILayout.EndHorizontal();
+            if(rows.Count==0) GUILayout.Label(Strings.NoResults);
+            else Browser();
+            Batch();
+            Detail();
+            EditorGUILayout.HelpBox(Strings.Hint,MessageType.None);
+        }
+    }
+}
