@@ -18,6 +18,7 @@ namespace Gcnwm.AplFolderImport
             ["foot"]="脚部",["finger"]="手指",["locomotion"]="移动",["fx"]="特效",
             ["motionSpeed"]="播放速度",["loop"]="循环"
         };
+        internal const string Deferred = "图片超过缓存容量，先生成可见和已选项，其余滚动到时生成。";
         internal const string Pose = "姿势";
         internal const string NoClip = "缺少动画";
         internal const string ChooseFolder = "选择项目内的文件夹";
@@ -68,7 +69,7 @@ namespace Gcnwm.AplFolderImport
         internal const string SyncTitle = "同步 · ";
         internal const string Append = "确认追加";
         internal const string Refresh = "重新生成";
-        internal const string Clear = "清理";
+        internal const string Clear = "清除预览图";
         internal const string Auto = "自动预览可见项（首次会暂停编辑器）";
         internal const string Playing = "请先退出动画预览和播放模式。";
         internal const string List = "列表";

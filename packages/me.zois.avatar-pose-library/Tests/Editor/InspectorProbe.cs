@@ -110,6 +110,60 @@ namespace Gcnwm.Tests
             finally { DestroyImmediate(win.inspector);win.Close(); }
         }
 
+        public static System.Collections.IEnumerator Events(AvatarPoseLibrary library)
+        {
+            var win=CreateInstance<InspectorProbe>();
+            win.position=new Rect(20,20,450,960);
+            win.ShowPopup();
+            var ui=win.inspector=(AvatarPoseLibraryEditor)Editor.CreateEditor(library);
+            try
+            {
+                win.Paint();
+                void Send(EventType type,int y,EventModifiers mod=0,int x=70)
+                {
+                    win.SendEvent(new Event{type=type,mousePosition=new Vector2(x,ui.viewport.y+6+y),button=0,modifiers=mod});
+                }
+                void Click(int y,EventModifiers mod=0)
+                {
+                    Send(EventType.MouseDown,y,mod);
+                    Send(EventType.MouseUp,y,mod);
+                    win.Paint();
+                }
+                Click(48);
+                Assert.AreEqual(1,ui.selected.Count);
+                win.SendEvent(new Event{type=EventType.KeyDown,keyCode=KeyCode.LeftControl,modifiers=EventModifiers.Control});
+                Click(102,EventModifiers.Control);
+                Assert.AreEqual(2,ui.selected.Count);
+                Click(48);
+                Assert.AreSame(library.data.categories[0].poses[0],ui.detail);
+                Click(156,EventModifiers.Shift);
+                Assert.AreEqual(3,ui.selected.Count);
+                Click(156);
+                var item=ui.detail;
+                void Drag(int from,int to)
+                {
+                    Send(EventType.MouseDown,from);
+                    Send(EventType.MouseDrag,from+8);
+                    Send(EventType.MouseDrag,to);
+                    Send(EventType.MouseUp,to);
+                }
+                Drag(156,48);
+                yield return null;
+                win.Paint();
+                Assert.AreSame(item,library.data.categories[0].poses[0]);
+                Drag(48,204);
+                yield return null;
+                win.Paint();
+                Assert.AreSame(item,library.data.categories[1].poses.Last());
+                Send(EventType.MouseDown,12,0,345);
+                Send(EventType.MouseUp,12,0,345);
+                yield return null;
+                Assert.IsTrue(ui.groupOptions);
+                Debug.Log("INSPECTOR SendEvent click ctrl shift reorder transfer button");
+            }
+            finally { DestroyImmediate(ui);win.Close(); }
+        }
+
         public static void Run()
         {
             var root=new GameObject("截图",typeof(Animator),typeof(VRC.SDK3.Avatars.Components.VRCAvatarDescriptor));
@@ -168,7 +222,7 @@ namespace Gcnwm.Tests
                     {
                         void Shot(string key,int h=690)=>win.Save(label+"-"+key,w,h);
                         lib.data.categories.Clear();
-                        ui.query="";ui.notice="";ui.grid=false;ui.batch=false;
+                        ui.selected.Clear();ui.scroll=Vector2.zero;ui.query="";ui.notice="";ui.grid=false;ui.batch=false;
                         ui.images.Clear();ui.pending=null;ui.Reindex();
                         Shot("empty",238);
                         var g=new PoseCategory{name="站姿"};
@@ -189,16 +243,17 @@ namespace Gcnwm.Tests
                         ui.grid=false;
                         ui.notice="";
                         ui.Select(1,false,false);
-                        Shot("detail",940);
+                        Shot("detail",1120);
                         ui.Select(3,true,false);
                         ui.batch=true;
                         Shot("batch",958);
-                        ui.query="坐";ui.Reindex();
+                        ui.selected.Clear();ui.query="坐";ui.Reindex();
                         Shot("search");
                         ui.query="";ui.Reindex();
                         ui.images[clips[0].GetInstanceID()]=new PreviewService.Frame(DynamicVariables.Settings.Menu.pose.thumbnail,"可能与构建不同，缺少手部道具");
                         ui.images[clips[1].GetInstanceID()]=new PreviewService.Frame(null,"动画读取失败");
                         Shot("warnings");
+                        ui.Select(2,false,false);Shot("reason",1150);ui.selected.Clear();ui.Reindex();
                         ui.pending=new FolderImport.Plan{destination=g};
                         ui.pending.missing.Add(g.poses[1]);
                         ui.pending.groups.Add(second);

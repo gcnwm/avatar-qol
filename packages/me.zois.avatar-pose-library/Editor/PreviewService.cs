@@ -23,6 +23,7 @@ namespace com.hhotatea.avatar_pose_library.editor
     {
         const int Size = 256;
         public const int PageSize = 128;
+        public static int Capacity => (int)(Budget / Math.Max(Size*Size*4L+1024, cache.Count == 0 ? Size*Size*8+1024 : Bytes/cache.Count));
         const long Budget = 128L * 1024 * 1024;
         static readonly LinkedList<Hash128> recent = new();
         static readonly Dictionary<Hash128, (Frame frame, LinkedListNode<Hash128> node, long bytes)> cache = new();
@@ -340,6 +341,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         generator ??= new ThumbnailGenerator(template, Size, links);
                         var image = generator.Capture(clip, camera);
                         image.hideFlags = HideFlags.HideAndDontSave;
+                        image.Apply(false, true);
                         long bytes = Math.Max(Size * Size * 4L, UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(image));
                         while (Bytes + bytes > Budget)
                         {

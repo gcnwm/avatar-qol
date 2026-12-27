@@ -113,6 +113,7 @@ namespace Gcnwm.Tests
             ui.Select(2,true,false);
             Assert.AreEqual(2,ui.selected.Count);
             ui.ChangeSelection((p,i)=>{p.name="New"+i;p.autoThumbnail=false;p.tracking.loop=false;});
+            Assert.AreEqual(2,ui.selected.Count);
             var one=library.data.categories[0];
             var two=library.data.categories[1];
             Assert.AreEqual("New2",one.poses[1].name);
@@ -208,6 +209,14 @@ namespace Gcnwm.Tests
             var combined=FolderImport.Scan(new[]{Folder("站姿"),model,clip},null,false);
             Assert.AreEqual(2,combined.Added);
             Assert.AreEqual(3,combined.duplicates);
+        }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator PointerEvents()
+        {
+            library.data.categories.Add(new PoseCategory{name="A",poses={new PoseEntry(),new PoseEntry(),new PoseEntry()}});
+            library.data.categories.Add(new PoseCategory{name="B"});
+            return InspectorProbe.Events(library);
         }
 
         [Test]

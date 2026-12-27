@@ -30,7 +30,16 @@ namespace com.hhotatea.avatar_pose_library.editor
         internal int visible;
         Vector2 diffScroll;
         int anchor=-1, version;
-        bool queued;
+        bool queued, resizing, dragging;
+        internal Rect viewport;
+        float height=354;
+        int pressed=-1;
+        readonly List<PoseEntry> visiblePoses=new();
+        readonly HashSet<AnimationClip> deferred=new();
+        Vector2 savedScroll;
+        string lastQuery="";
+        PoseCategory focus;
+        AnimationClip[] remembered=Array.Empty<AnimationClip>();
         string[] differences;
         float speed=1;
         const string DragKey="APL.Selected";
@@ -54,8 +63,12 @@ namespace com.hhotatea.avatar_pose_library.editor
         void ResetView()
         {
             if (!this || !target) return;
-            current=null;
-            collapsed.Clear();
+            selected.Clear();
+            if(Data!=null) foreach(var clip in remembered)
+            {
+                var pose=Data.categories.SelectMany(g=>g.poses).FirstOrDefault(p=>p.animationClip==clip && !selected.Contains(p));
+                if(pose!=null) selected.Add(pose);
+            }
             missing.Clear();
             pending=null;
             Reindex();
@@ -64,12 +77,17 @@ namespace com.hhotatea.avatar_pose_library.editor
         internal void Reindex()
         {
             version++;
+            var oldAnchor=anchor>=0 && anchor<rows.Count?rows[anchor].pose:null;
             rows.Clear();
-            selected.Clear();
-            detail=null;
-            anchor=-1;
-            scroll=Vector2.zero;
+            if(lastQuery=="" && query!="") savedScroll=scroll;
+            if(lastQuery!="" && query=="") scroll=savedScroll;
+            lastQuery=query;
             if (Data?.categories==null) return;
+            var remaining=new HashSet<PoseEntry>(Data.categories.SelectMany(g=>g.poses));
+            selected.IntersectWith(remaining);
+            remembered=selected.Select(p=>p.animationClip).ToArray();
+            detail=selected.Count==1?selected.First():null;
+            if(detail!=null) current=Data.categories.First(g=>g.poses.Contains(detail));
             if (!Data.categories.Contains(current)) current=Data.categories.FirstOrDefault();
             foreach (var group in Data.categories)
             {
@@ -82,6 +100,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                             rows.Add((group,pose));
                 if (!all && rows.Count==start) rows.RemoveAt(start-1);
             }
+            anchor=oldAnchor==null?-1:rows.FindIndex(r=>r.pose==oldAnchor);
             bool Contains(string value)=>value?.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
         }
 
@@ -131,6 +150,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 if (!toggle || !selected.Remove(p)) selected.Add(p);
                 anchor=index;
             }
+            remembered=selected.Select(p=>p.animationClip).ToArray();
             current=rows[index].group;
             detail=selected.Count==1?selected.First():null;
         }
@@ -171,6 +191,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             notice=plan.Summary;
             query="";
             if (dest!=null) collapsed.Remove(dest);
+            if(plan.Added>0) focus=dest??plan.groups.First();
             pending=null;
             Reindex();
         }
@@ -215,6 +236,13 @@ namespace com.hhotatea.avatar_pose_library.editor
             var avatar=Library.GetComponentInParent<VRCAvatarDescriptor>(true);
             if(!avatar || EditorUtility.IsPersistent(avatar)) { notice=Strings.SceneOnly; return; }
             var clips=poses.Where(p=>p?.animationClip).Select(p=>p.animationClip).Distinct().ToArray();
+            bool limited=clips.Length>PreviewService.Capacity;
+            if(limited)
+            {
+                deferred.UnionWith(clips);
+                clips=visiblePoses.Concat(selected).Select(p=>p.animationClip).Where(c=>c && deferred.Contains(c))
+                    .Distinct().Take(PreviewService.Capacity).ToArray();
+            }
             var lens=DynamicVariables.GetCameraSettings(Data);
             if(force) { PreviewService.Clear(); images.Clear(); }
             try
@@ -227,7 +255,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                             Strings.Progress(offset+i+1,clips.Length),(float)(offset+i)/clips.Length));
                     for(int j=0;j<page.Length;j++) images[page[j].GetInstanceID()]=result[j];
                 }
-                notice=clips.Length==0?Strings.EmptyClips:Strings.Processed(clips.Length);
+                deferred.ExceptWith(clips);
+                notice=limited||deferred.Count>0?Strings.Deferred:clips.Length==0?Strings.EmptyClips:Strings.Processed(clips.Length);
             }
             catch(OperationCanceledException) { notice=Strings.Cancelled; }
             finally { if(progress) EditorUtility.ClearProgressBar(); }
@@ -259,10 +288,24 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         void Browser()
         {
-            var area=GUILayoutUtility.GetRect(10,detail==null?354:200,GUILayout.ExpandWidth(true));
+            var area=GUILayoutUtility.GetRect(10,height,GUILayout.ExpandWidth(true));
+            var handle=GUILayoutUtility.GetRect(10,9,GUILayout.ExpandWidth(true));
             if(Event.current.type==EventType.Layout) return;
+            viewport=area;
+            EditorGUI.DrawRect(new Rect(handle.center.x-28,handle.y+3,56,3),Color.gray);
+            EditorGUIUtility.AddCursorRect(handle,MouseCursor.ResizeVertical);
+            var input=Event.current;
+            if(input.type==EventType.MouseDown && handle.Contains(input.mousePosition)) { resizing=true;input.Use(); }
+            if(resizing && input.type==EventType.MouseDrag) {height=Mathf.Clamp(height+input.delta.y,144,1200);input.Use();Repaint();}
+            if(input.rawType==EventType.MouseUp) resizing=false;
+            visiblePoses.Clear();
             float width=area.width-17;
             LayoutRows(grid?Math.Max(1,(int)(width/114)):1);
+            if(focus!=null)
+            {
+                scroll.y=lines.FirstOrDefault(l=>rows[l.start].group==focus).y;
+                focus=null;
+            }
             scroll=GUI.BeginScrollView(area,scroll,new Rect(0,0,width,total),false,true);
             visible=0;
             var todo=new List<PoseEntry>();
@@ -283,6 +326,15 @@ namespace com.hhotatea.avatar_pose_library.editor
                     int i=line.start+j;
                     var (g,p)=rows[i];
                     var rect=new Rect(j*width/columns,line.y,p==null?width:width/columns,line.height-2);
+                    if(dragging && input.type==EventType.MouseUp && rect.Contains(input.mousePosition))
+                    {
+                        dragging=false;pressed=-1;
+                        Move(g,p);
+                        input.Use();
+                        GUI.EndScrollView();
+                        Repaint();
+                        return;
+                    }
                     Drop(rect,g,p);
                     if(p==null)
                     {
@@ -291,12 +343,13 @@ namespace com.hhotatea.avatar_pose_library.editor
                             new GUIContent((collapsed.Contains(g)?"＋  ":"－  ")+g.name+"  ·  "+g.poses.Count,g.name),new GUIStyle(EditorStyles.boldLabel){alignment=TextAnchor.MiddleLeft}))
                             Later(()=>{if(!collapsed.Remove(g))collapsed.Add(g);Reindex();});
                         if(GUI.Button(new Rect(width-102,rect.y,50,27),Strings.Group,EditorStyles.miniButton))
-                            Later(()=>{current=g;groupOptions=true;});
-                        if(GUI.Button(new Rect(width-51,rect.y,51,27),Strings.Sync,EditorStyles.toolbarButton))
+                            {current=g;groupOptions=true;Repaint();}
+                        if(GUI.Button(new Rect(width-51,rect.y,51,27),Strings.Sync,EditorStyles.miniButton))
                             Later(()=>Folder(g));
                         continue;
                     }
                     visible++;
+                    visiblePoses.Add(p);
                     bool known=images.TryGetValue(p.animationClip ? p.animationClip.GetInstanceID():0,out var frame);
                     if(!known && avatar && PreviewService.TryBorrow(avatar.gameObject,lens,p.animationClip,out frame))
                     {
@@ -306,7 +359,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                     string state=!p.animationClip?Strings.NoClip:missing.Contains(p)?Strings.Missing:
                         !known?Strings.Waiting:!frame.Image?(frame.Warning==null?Strings.Waiting:Strings.Failed):
                         frame.Warning!=null?Strings.Warning:PreviewService.PossiblyStale?Strings.Stale:Strings.Ready;
-                    if(automatic && avatar && !EditorUtility.IsPersistent(avatar) && p.animationClip && state==Strings.Waiting) todo.Add(p);
+                    if((automatic || deferred.Contains(p.animationClip)) && avatar && !EditorUtility.IsPersistent(avatar) && p.animationClip && state==Strings.Waiting) todo.Add(p);
                     if(selected.Contains(p)) EditorGUI.DrawRect(rect,new Color(.17f,.53f,.87f,.38f));
                     else if(i%2==0) EditorGUI.DrawRect(rect,new Color(.5f,.5f,.5f,.09f));
                     float size=grid?82:46;
@@ -314,36 +367,45 @@ namespace com.hhotatea.avatar_pose_library.editor
                     EditorGUI.DrawRect(tile,new Color(.48f,.48f,.48f,.18f));
                     var texture=frame.Image?frame.Image:!p.autoThumbnail?p.thumbnail:null;
                     if(texture) GUI.DrawTexture(tile,texture,ScaleMode.ScaleToFit);
-                    else GUI.Label(tile,"—",EditorStyles.centeredGreyMiniLabel);
+                    else GUI.DrawTexture(tile,DynamicVariables.Settings.Menu.pose.thumbnail,ScaleMode.ScaleToFit);
                     var text=new Rect(rect.x+(grid?6:58),rect.y+(grid?86:6),rect.width-(grid?12:92),20);
                     string title=(selected.Contains(p)?"✓ ":"")+Name(p);
                     GUI.Label(text,new GUIContent(title,title),grid?new GUIStyle(EditorStyles.boldLabel){alignment=TextAnchor.MiddleCenter}:EditorStyles.boldLabel);
                     text.y+=19;
-                    GUI.Label(text,new GUIContent(state,frame.Warning??state),grid?new GUIStyle(EditorStyles.label){alignment=TextAnchor.MiddleCenter}:EditorStyles.label);
+                    GUI.Label(text,new GUIContent(state,frame.Warning==null?null:EditorGUIUtility.IconContent(frame.Image?"console.warnicon.sml":"console.erroricon.sml").image,frame.Warning??state),grid?new GUIStyle(EditorStyles.label){alignment=TextAnchor.MiddleCenter}:EditorStyles.label);
                     if(!grid && GUI.Button(new Rect(rect.xMax-33,rect.y+11,32,26),Strings.Locate,EditorStyles.miniButton))
                         EditorGUIUtility.PingObject(p.animationClip);
                     var e=Event.current;
                     if(!rect.Contains(e.mousePosition)) continue;
                     if(e.type==EventType.MouseDown && e.button==0)
                     {
+                        pressed=i;
+                        dragging=false;
                         if(!selected.Contains(p) || e.shift || e.control || e.command) Select(i,e.shift,e.control||e.command);
                         e.Use();
                         Repaint();
                     }
-                    if(e.type==EventType.MouseDrag && selected.Contains(p))
+                    if(e.type==EventType.MouseUp && pressed==i)
                     {
-                        DragAndDrop.PrepareStartDrag();
-                        DragAndDrop.SetGenericData(DragKey,this);
-                        DragAndDrop.StartDrag(Strings.Move);
+                        if(!dragging && !e.shift && !e.control && !e.command) Select(i,false,false);
+                        pressed=-1;
+                        e.Use();
+                        Repaint();
+                    }
+                    if(e.type==EventType.MouseDrag && pressed>=0 && !dragging)
+                    {
+                        dragging=true;
+                        Repaint();
                         e.Use();
                     }
                 }
             }
             GUI.EndScrollView();
-            if(todo.Count>0 && !queued && automatic && !AnimationMode.InAnimationMode() && !EditorApplication.isPlayingOrWillChangePlaymode)
+            if(input.rawType==EventType.MouseUp) {dragging=false;pressed=-1;}
+            if(todo.Count>0 && !queued && !AnimationMode.InAnimationMode() && !EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 queued=true;
-                Later(()=>{try { if(automatic) Generate(todo); } catch { automatic=false;throw; } finally {queued=false;}});
+                Later(()=>{try { if(automatic || deferred.Count>0) Generate(todo); } catch { automatic=false;deferred.Clear();throw; } finally {queued=false;}});
             }
         }
 
@@ -352,7 +414,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             foreach(var key in keys)
             {
                 var prop=parent.FindPropertyRelative(key);
-                if(key=="writeDefaultType")
+                if(key=="name") EditorGUILayout.DelayedTextField(prop,new GUIContent(Labels[key]));
+                else if(key=="writeDefaultType")
                 {
                     int value=EditorGUILayout.Popup(Labels[key],prop.enumValueIndex,new[]{Strings.Match,Strings.On,Strings.Off});
                     if(value!=prop.enumValueIndex) prop.enumValueIndex=value;
@@ -383,9 +446,11 @@ namespace com.hhotatea.avatar_pose_library.editor
                     menu.ShowAsContext();
                 }
             }
+            int undo=Undo.GetCurrentGroup();
             if(serializedObject.ApplyModifiedProperties())
             {
                 if(join || sync) Sync(join);
+                Undo.CollapseUndoOperations(undo);
                 images.Clear();
             }
         }
@@ -414,6 +479,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             {
                 var item=group.FindPropertyRelative("poses").GetArrayElementAtIndex(pos);
                 EditorGUILayout.LabelField(Strings.Details,EditorStyles.boldLabel);
+                if(detail.animationClip && images.TryGetValue(detail.animationClip.GetInstanceID(),out var status) && status.Warning!=null)
+                    EditorGUILayout.HelpBox(status.Warning,status.Image?MessageType.Warning:MessageType.Error);
                 Fields(item,"name","animationClip","autoThumbnail","thumbnail");
                 var tracking=item.FindPropertyRelative("tracking");
                 Fields(tracking,"loop","motionSpeed");
@@ -432,7 +499,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             GUILayout.Label(Strings.Selected(selected.Count));
             if(GUILayout.Button(Strings.Batch)) batch=!batch;
             if(GUILayout.Button(Strings.Delete)) Later(DeleteSelection);
-            if(GUILayout.Button(Strings.Deselect)) Later(()=>{selected.Clear();detail=null;});
+            if(GUILayout.Button(Strings.Deselect)) Later(()=>{selected.Clear();remembered=Array.Empty<AnimationClip>();detail=null;});
             GUILayout.EndHorizontal();
             if(!batch)return;
             GUILayout.BeginHorizontal();
@@ -512,7 +579,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             GUILayout.BeginHorizontal();
             if(GUILayout.Button(Strings.Generate)) Later(()=>Generate(selected.Count>0?selected:rows.Select(r=>r.pose)));
             if(GUILayout.Button(Strings.Refresh)) Later(()=>Generate(rows.Select(r=>r.pose),true));
-            if(GUILayout.Button(Strings.Clear)) { PreviewService.Clear(); images.Clear();notice=""; }
+            if(GUILayout.Button(Strings.Clear)) { PreviewService.Clear(); images.Clear();deferred.Clear();notice=""; }
             GUILayout.EndHorizontal();
             automatic=GUILayout.Toggle(automatic,Strings.Auto);
             if(AnimationMode.InAnimationMode() || EditorApplication.isPlayingOrWillChangePlaymode)

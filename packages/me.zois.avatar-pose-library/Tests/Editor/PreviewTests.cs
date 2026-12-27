@@ -211,7 +211,7 @@ namespace Gcnwm.Tests
             var strip = Own(new Texture2D(768,256,TextureFormat.RGBA32,false));
             var expected = build.GetPixels32();
             var prior = old.GetPixels32();
-            var actual = preview.GetPixels32();
+            var actual = Pixels(preview);
             int different = 0, previous = 0, opaque = 0;
             long error = 0;
             for (int y=0;y<256;y++)
@@ -287,8 +287,8 @@ namespace Gcnwm.Tests
             foreach (var i in new[]{0,1,0,0,1,2,2,1,0})
             {
                 var image = Service.Render(avatar,lens,new[]{Own(Object.Instantiate(clips[i]))})[0];
-                if (pixels.TryGetValue(i,out var previous)) CollectionAssert.AreEqual(previous,image.GetPixels32());
-                pixels[i] = image.GetPixels32();
+                if (pixels.TryGetValue(i,out var previous)) CollectionAssert.AreEqual(previous,Pixels(image));
+                pixels[i] = Pixels(image);
             }
             Assert.AreEqual(1,Service.Bakes-bakes);
         }
@@ -367,6 +367,15 @@ namespace Gcnwm.Tests
             Assert.Positive(Service.Bytes);
         }
 
+        static Color32[] Pixels(Texture2D image)
+        {
+            Assert.IsFalse(image.isReadable);
+            var request=UnityEngine.Rendering.AsyncGPUReadback.Request(image,0);
+            request.WaitForCompletion();
+            Assert.IsFalse(request.hasError);
+            return request.GetData<Color32>().ToArray();
+        }
+
         AnimationClip HumanSetup()
         {
             var bones = new List<Transform> { root.transform };
@@ -431,8 +440,8 @@ namespace Gcnwm.Tests
             var a = HumanSetup();
             var b = Muscle(80);
             var aba = Service.Render(avatar,lens,new[]{a,b,Own(Object.Instantiate(a))});
-            CollectionAssert.AreEqual(aba[0].GetPixels32(),aba[2].GetPixels32());
-            Assert.IsFalse(aba[0].GetPixels32().SequenceEqual(aba[1].GetPixels32()));
+            CollectionAssert.AreEqual(Pixels(aba[0]),Pixels(aba[2]));
+            Assert.IsFalse(Pixels(aba[0]).SequenceEqual(Pixels(aba[1])));
             for(int i=0;i<380;i++) Child("Extra"+i);
             for(int i=0;i<26;i++) Part(root.transform,Vector3.zero,Vector3.one*.01f,Color.red);
             var clips = Enumerable.Range(1,85).Select(Muscle).ToArray();
