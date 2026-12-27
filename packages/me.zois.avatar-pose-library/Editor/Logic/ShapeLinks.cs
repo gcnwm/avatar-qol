@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.Collections.Generic;
 using nadena.dev.modular_avatar.core;
@@ -10,8 +11,6 @@ namespace com.hhotatea.avatar_pose_library.logic
     {
         readonly List<(SkinnedMeshRenderer source, string from, SkinnedMeshRenderer target, string to,
             AnimationCurve curve)> links = new();
-
-
 
         public void Read(GameObject root)
         {
@@ -47,7 +46,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 int j = l.target && l.target.sharedMesh ? l.target.sharedMesh.GetBlendShapeIndex(l.to) : -1;
                 if (i < 0 || j < 0)
                 {
-                    Debug.LogWarning("APL: unavailable Blendshape Sync target " + l.to);
+                    Debug.LogWarning(AplText.Get("ShapeLinks1") + l.to);
                     continue;
                 }
                 float weight = l.source.GetBlendShapeWeight(i);

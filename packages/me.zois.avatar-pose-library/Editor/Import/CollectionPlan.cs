@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,7 +17,7 @@ namespace Gcnwm.AplFolderImport
             public PoseEntry incoming, local;
             public bool take, allowMissingPath;
             public string difference, warning;
-            public string Title => incoming.GetDisplayName(incoming.animationClip?incoming.animationClip.name:"缺少动画");
+            public string Title => incoming.GetDisplayName(incoming.animationClip?incoming.animationClip.name:AplText.Get("NoClip"));
         }
         internal sealed class Group
         {
@@ -54,7 +55,7 @@ namespace Gcnwm.AplFolderImport
             var ids=new HashSet<string>();
             void Verify(string id)
             {
-                if(string.IsNullOrWhiteSpace(id) || !ids.Add(id)) throw new InvalidOperationException("姿势库标识缺失或重复，请重新保存来源。");
+                if(string.IsNullOrWhiteSpace(id) || !ids.Add(id)) throw new InvalidOperationException(AplText.Get("CollectionPlan1"));
             }
             foreach(var g in asset.snapshot.categories)
             {
@@ -80,11 +81,11 @@ namespace Gcnwm.AplFolderImport
             if(local!=null) foreach(var p in local.poses)
             {
                 var key=string.IsNullOrEmpty(p.sourceKey)?prefix+p.localId:p.sourceKey;
-                if(key!=prefix && !mapped.TryAdd(key,p)) throw new InvalidOperationException("目标标识重复，请先在目标组件中修复。");
+                if(key!=prefix && !mapped.TryAdd(key,p)) throw new InvalidOperationException(AplText.Get("CollectionPlan2"));
             }
             foreach(var p in row.incoming.poses)
             {
-                if(string.IsNullOrEmpty(p.localId) || !ids.Add(p.localId)) throw new InvalidOperationException("来源条目标识无效。");
+                if(string.IsNullOrEmpty(p.localId) || !ids.Add(p.localId)) throw new InvalidOperationException(AplText.Get("CollectionPlan3"));
                 mapped.TryGetValue(prefix+p.localId,out var match);
                 var item=new Item{incoming=PoseCollection.Copy(p),local=match};
                 var changes=new List<string>();
@@ -104,10 +105,10 @@ namespace Gcnwm.AplFolderImport
                     foreach(var f in typeof(TrackingSetting).GetFields())
                         if(!Equals(f.GetValue(match.tracking),f.GetValue(p.tracking))) changes.Add(Strings.Labels[f.Name]);
                 }
-                item.difference=match==null?"新增":string.Join("、",changes);
+                item.difference=match==null?AplText.Get("CollectionPlan4"):string.Join("、",changes);
                 Check(item);
                 if(local!=null && local.poses.Any(x=>x!=match && x.GetDisplayName(x.animationClip?x.animationClip.name:"")==item.Title))
-                    item.warning+=" 同名姿势";
+                    item.warning+=AplText.Get("CollectionPlan5");
                 item.take=(match==null || method==Method.Replace) && string.IsNullOrEmpty(item.warning);
                 row.items.Add(item);
             }
@@ -117,17 +118,17 @@ namespace Gcnwm.AplFolderImport
         {
             var pose=item.incoming;
             var problems=new HashSet<string>();
-            if(!pose.animationClip) problems.Add("缺少姿势动画");
+            if(!pose.animationClip) problems.Add(AplText.Get("CollectionPlan6"));
             foreach(var field in new[]{"beforeAnimationClip","afterAnimationClip","audioClip","thumbnail","target"})
                 if(required.Contains(pose.localId+"/"+field) && !(typeof(PoseEntry).GetField(field).GetValue(pose) as UnityEngine.Object))
-                    problems.Add("缺少"+Strings.Labels[field]);
+                    problems.Add(AplText.Get("CollectionPlan7")+Strings.Labels[field]);
             foreach(var clip in new[]{pose.animationClip,pose.beforeAnimationClip,pose.afterAnimationClip})
             {
                 if(!clip) continue;
                 foreach(var b in AnimationUtility.GetCurveBindings(clip).Concat(AnimationUtility.GetObjectReferenceCurveBindings(clip)))
                 {
-                    if(b.type==typeof(Animator) && nonHuman && clip.humanMotion) problems.Add("需要人形角色");
-                    if(!item.allowMissingPath && b.path!="" && !root.Find(b.path)) problems.Add("缺少路径 "+b.path);
+                    if(b.type==typeof(Animator) && nonHuman && clip.humanMotion) problems.Add(AplText.Get("CollectionPlan8"));
+                    if(!item.allowMissingPath && b.path!="" && !root.Find(b.path)) problems.Add(AplText.Get("CollectionPlan9")+b.path);
                 }
             }
             item.warning=string.Join("、",problems);
@@ -137,16 +138,16 @@ namespace Gcnwm.AplFolderImport
         {
             asset.Check();
             if(original!=EditorJsonUtility.ToJson(library) || source!=EditorJsonUtility.ToJson(asset))
-                throw new InvalidOperationException("内容已改变，请重新比较。");
+                throw new InvalidOperationException(AplText.Get("CollectionPlan10"));
             var next=PoseCollection.Copy(library.data);
             PoseCollection.Ensure(next);
             var used=new HashSet<PoseCategory>();
             bool menus=settings.Contains("target");
             foreach(var row in groups.Where(g=>g.include))
             {
-                if(method==Method.Replace && row.local==null) throw new InvalidOperationException("请先选择替换目标。");
+                if(method==Method.Replace && row.local==null) throw new InvalidOperationException(AplText.Get("CollectionPlan11"));
                 var local=row.local==null?null:next.categories[library.data.categories.IndexOf(row.local)];
-                if(local!=null && !used.Add(local)) throw new InvalidOperationException("同一组不能替换两次。");
+                if(local!=null && !used.Add(local)) throw new InvalidOperationException(AplText.Get("CollectionPlan12"));
                 if(local==null)
                 {
                     if(!row.items.Any(i=>i.take) && row.items.Count>0) continue;
@@ -170,7 +171,7 @@ namespace Gcnwm.AplFolderImport
                         continue;
                     }
                     Check(item);
-                    if(!string.IsNullOrEmpty(item.warning)) throw new InvalidOperationException(item.warning+"，请重新指定或取消勾选。");
+                    if(!string.IsNullOrEmpty(item.warning)) throw new InvalidOperationException(item.warning+AplText.Get("CollectionPlan13"));
                     var copy=PoseCollection.Copy(item.incoming);
                     copy.sourceKey=method==Method.Append?"":prefix+copy.localId;
                     copy.localId=index<0?Guid.NewGuid().ToString("N"):local.poses[index].localId;

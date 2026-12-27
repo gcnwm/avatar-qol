@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +19,7 @@ namespace Gcnwm.AplFolderImport
 
         internal void Check()
         {
-            if(format!=Current) throw new InvalidOperationException($"无法编辑格式 {format}，当前支持格式 {Current}。请更新插件。");
+            if(format!=Current) throw new InvalidOperationException(AplText.Get("PoseCollection1", format, Current));
         }
 
         internal static readonly string[] Allowed={
@@ -63,9 +64,9 @@ namespace Gcnwm.AplFolderImport
         {
             var target=AssetDatabase.LoadAssetAtPath<PoseCollection>(path);
             if(target) target.Check();
-            else if(AssetDatabase.LoadMainAssetAtPath(path)) throw new InvalidOperationException("请选择新的资产路径。");
+            else if(AssetDatabase.LoadMainAssetAtPath(path)) throw new InvalidOperationException(AplText.Get("PoseCollection2"));
             var selected=selection.ToHashSet();
-            if(!selected.Any()) throw new InvalidOperationException("请选择要保存的组。");
+            if(!selected.Any()) throw new InvalidOperationException(AplText.Get("PoseCollection3"));
             var options=fields.Intersect(Allowed).ToList();
             FolderImport.Edit(library,()=>Ensure(library.data));
             var data=new AvatarPoseData();
@@ -88,7 +89,7 @@ namespace Gcnwm.AplFolderImport
             }
             bool create=!target;
             if(create) target=CreateInstance<PoseCollection>();
-            else Undo.RegisterCompleteObjectUndo(target,"更新姿势库");
+            else Undo.RegisterCompleteObjectUndo(target,AplText.Get("PoseCollection4"));
             target.options=options;
             target.required=required;
             target.snapshot=data;
@@ -107,18 +108,18 @@ namespace Gcnwm.AplFolderImport
             var asset=(PoseCollection)target;
             if(asset.format!=PoseCollection.Current)
             {
-                EditorGUILayout.HelpBox($"无法编辑格式 {asset.format}，请更新插件。",MessageType.Warning);
+                EditorGUILayout.HelpBox(AplText.Get("PoseCollection5", asset.format),MessageType.Warning);
                 return;
             }
             var groups=asset.snapshot.categories;
-            EditorGUILayout.LabelField($"姿势库   ·   {groups.Count} 组   ·   {groups.Sum(g=>g.poses.Count)} 个姿势",EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(AplText.Get("PoseCollection6", groups.Count, groups.Sum(g=>g.poses.Count)),EditorStyles.boldLabel);
             foreach(var group in groups)
             {
                 int missing=group.poses.Count(p=>!p.animationClip || asset.required.Any(k=>k.StartsWith(p.localId+"/",StringComparison.Ordinal)
                     && !(typeof(PoseEntry).GetField(k.Split('/')[1]).GetValue(p) as UnityEngine.Object)));
-                EditorGUILayout.LabelField(group.name,$"{group.poses.Count} 项   缺失 {missing}");
+                EditorGUILayout.LabelField(group.name,AplText.Get("PoseCollection7", group.poses.Count, missing));
             }
-            EditorGUILayout.HelpBox("在目标角色的姿势组件中选择「应用姿势库」，核对差异后确认。",MessageType.Info);
+            EditorGUILayout.HelpBox(AplText.Get("PoseCollection8"),MessageType.Info);
         }
     }
 }

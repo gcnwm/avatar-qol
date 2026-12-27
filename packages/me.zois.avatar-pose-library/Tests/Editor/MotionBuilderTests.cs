@@ -77,9 +77,9 @@ namespace com.hhotatea.avatar_pose_library.tests
             {
                 LogAssert.Expect(
                     LogType.Warning,
-                    "AvatarPoseLibrary: Skipping reset animation binding " +
+                    com.hhotatea.avatar_pose_library.editor.AplText.Get("MotionBuilder1") +
                     "'InvalidBinding::UnityEngine.Behaviour:m_Enabled'. " +
-                    "The current value could not be resolved.");
+                    com.hhotatea.avatar_pose_library.editor.AplText.Get("MotionBuilder2"));
                 source.SetCurve(
                     string.Empty,
                     typeof(Behaviour),

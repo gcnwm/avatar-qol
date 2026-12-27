@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -243,7 +244,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             {
                 using var scope = new OverrideTemporaryDirectoryScope(null);
                 var context = AvatarProcessor.ProcessAvatar(processing, AmbientPlatform.CurrentPlatform);
-                if (!context.Successful || !template) throw new InvalidOperationException("NDMF 未完成预览构建，请检查构建日志。");
+                if (!context.Successful || !template) throw new InvalidOperationException(AplText.Get("PreviewService1"));
             }
             finally
             {
@@ -272,7 +273,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 if (!Has(b.path.Length == 0 ? template.transform : template.transform.Find(b.path), b))
                     lost.Add($"{b.path} / {b.propertyName}");
             }
-            return lost.Count == 0 ? null : "可能与构建不同，处理后缺少 " + string.Join(", ", lost);
+            return lost.Count == 0 ? null : AplText.Get("PreviewService2") + string.Join(", ", lost);
         }
 
         // Read only already-known keys. A cache miss here never starts avatar processing.
@@ -297,8 +298,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             IReadOnlyList<AnimationClip> clips, Func<int, bool> cancel = null, bool refresh = false)
         {
             if (busy || AnimationMode.InAnimationMode() || EditorApplication.isPlayingOrWillChangePlaymode)
-                throw new InvalidOperationException("请先结束当前预览、动画录制或播放模式。");
-            if (clips.Count > PageSize) throw new ArgumentException($"一次最多请求 {PageSize} 张，请分批预览。");
+                throw new InvalidOperationException(AplText.Get("PreviewService3"));
+            if (clips.Count > PageSize) throw new ArgumentException(AplText.Get("PreviewService4", PageSize));
             busy = true;
             clearRequested = cancelled = false;
             BakeMs = CaptureMs = 0;
@@ -319,7 +320,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                     try
                     {
                         var clip = clips[i];
-                        if (!clip) throw new ArgumentException("缺少动画");
+                        if (!clip) throw new ArgumentException(AplText.Get("NoClip"));
                         var key = Hash128.Compute(clip.GetInstanceID() + lens + ClipHash(clip));
                         pin.Add(key);
                         if (cache.TryGetValue(key, out var entry))
@@ -350,7 +351,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                             if (tail == null)
                             {
                                 Object.DestroyImmediate(image);
-                                throw new InvalidOperationException("预览纹理超过 128 MiB，请减少单次请求数。");
+                                throw new InvalidOperationException(AplText.Get("PreviewService5"));
                             }
                             Bytes -= cache[tail.Value].bytes;
                             Object.DestroyImmediate(cache[tail.Value].frame.Image);

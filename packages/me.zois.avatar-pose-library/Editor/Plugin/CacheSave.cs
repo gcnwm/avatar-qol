@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using UnityEngine;
 using UnityEditor;
 using System;
@@ -25,11 +26,11 @@ namespace com.hhotatea.avatar_pose_library.editor
             cacheAsset = AssetDatabase.LoadAssetAtPath<CacheModel>(filePath);
             if (cacheAsset == null)
             {
-                Debug.Log($"AssetPoseLibrary.CacheSave: Load cache failed at {filePath}");
+                Debug.Log(AplText.Get("CacheSave1", filePath));
             }
             else
             {
-                Debug.Log($"AssetPoseLibrary.CacheSave: Load cache success at {filePath}");
+                Debug.Log(AplText.Get("CacheSave2", filePath));
             }
         }
 
@@ -59,11 +60,11 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (string.IsNullOrEmpty(existingPath)) return;
             if (AssetDatabase.DeleteAsset(existingPath))
             {
-                Debug.Log($"AvatarPoseLibrary.CacheSave: Deleted cache at {existingPath}");
+                Debug.Log(AplText.Get("CacheSave3", existingPath));
             }
             else
             {
-                Debug.LogWarning($"AssetPoseLibrary.CacheSave: Failed to delete cache at {existingPath}");
+                Debug.LogWarning(AplText.Get("CacheSave4", existingPath));
             }
         }
 
@@ -72,7 +73,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             asset.name = Path.GetFileNameWithoutExtension(filePath);
             AssetDatabase.CreateAsset(asset, filePath);
             AssetDatabase.SaveAssets();
-            Debug.Log($"AssetPoseLibrary.CacheSave: Create cache at {filePath}");
+            Debug.Log(AplText.Get("CacheSave5", filePath));
             cacheAsset = asset;
         }
 
@@ -116,7 +117,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         Debug.LogWarning(layer.name);
                         if (control.trackingHead == VRC_AnimatorTrackingControl.TrackingType.NoChange)
                         {
-                            Debug.Log("AvatarPoseLibrary.CacheSave: Invalid tracking control detected.");
+                            Debug.Log(AplText.Get("CacheSave6"));
                             return true;
                         }
 
@@ -224,7 +225,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             if (asset == null)
             {
-                Debug.LogError("AvatarPoseLibrary.CacheSave: Cannot save a null cache asset.");
+                Debug.LogError(AplText.Get("CacheSave7"));
                 return false;
             }
 
@@ -250,16 +251,16 @@ namespace com.hhotatea.avatar_pose_library.editor
                 cacheAsset = AssetDatabase.LoadAssetAtPath<CacheModel>(filePath);
                 if (!IsCacheValid())
                 {
-                    Debug.LogWarning($"AvatarPoseLibrary.CacheSave: Saved cache is invalid at {filePath}");
+                    Debug.LogWarning(AplText.Get("CacheSave8", filePath));
                     return false;
                 }
 
-                Debug.Log($"AvatarPoseLibrary.CacheSave: Save cache to {fileName}");
+                Debug.Log(AplText.Get("CacheSave9", fileName));
                 return true;
             }
             catch (Exception e)
             {
-                Debug.LogError($"AvatarPoseLibrary.GetAssetCache: Save cache error \n {e}");
+                Debug.LogError(AplText.Get("CacheSave10", e));
                 return false;
             }
 

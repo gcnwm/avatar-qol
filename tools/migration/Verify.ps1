@@ -35,7 +35,7 @@ foreach($file in Get-ChildItem -LiteralPath $Project -Filter 'old-*.json'){
     $expected=Get-Content -Raw -LiteralPath $file.FullName
     foreach($stage in 'open','edit','restored'){
         $actual=Get-Content -Raw -LiteralPath ($file.FullName.Replace('old-',"$stage-"))
-        if(($actual -replace '"localId":"","sourceKey":"",','') -cne $expected){throw "data $stage $file"}
+        if(($actual -replace '"localId":"","sourceKey":"",|"menuLanguage":"",','') -cne $expected){throw "data $stage $file"}
     }
     "verified $($file.Name)"
 }

@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.model;
@@ -13,7 +14,7 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         public static string CurrentVersion =>
             UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(DynamicVariables).Assembly)?.version
-            ?? throw new InvalidOperationException("AvatarPoseLibrary package metadata is missing.");
+            ?? throw new InvalidOperationException(AplText.Get("DynamicVariables1"));
 
         public static AvatarPoseSettings Settings
         {
@@ -27,7 +28,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                     cachedSettings.cameraBoth == null || cachedSettings.cameraFx == null ||
                     cachedSettings.cameraLocomotion == null || cachedSettings.texSize <= 0)
                     throw new InvalidOperationException(
-                        $"AvatarPoseLibrary configuration or required references are missing in Editor/Defaults/Library.asset ({SettingsPath}). Reinstall APL Next.");
+                        AplText.Get("DynamicVariables2", SettingsPath));
                 return cachedSettings;
             }
         }

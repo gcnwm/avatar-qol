@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -55,6 +56,9 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         void OnEnable()
         {
+            automatic=EditorPrefs.GetBool(AplText.Pref+"auto",false);
+            grid=EditorPrefs.GetBool(AplText.Pref+"grid",false);
+            height=EditorPrefs.GetFloat(AplText.Pref+"height",354);
             Undo.undoRedoPerformed += ResetView;
             Reindex();
         }
@@ -302,7 +306,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             var input=Event.current;
             if(input.type==EventType.MouseDown && handle.Contains(input.mousePosition)) { resizing=true;input.Use(); }
             if(resizing && input.type==EventType.MouseDrag) {height=Mathf.Clamp(height+input.delta.y,144,1200);input.Use();Repaint();}
-            if(input.rawType==EventType.MouseUp) resizing=false;
+            if(input.rawType==EventType.MouseUp && resizing){resizing=false;EditorPrefs.SetFloat(AplText.Pref+"height",height);}
             visiblePoses.Clear();
             float width=area.width-17;
             LayoutRows(grid?Math.Max(1,(int)(width/114)):1);
@@ -426,7 +430,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             if(dragging && insertion.width>0) EditorGUI.DrawRect(insertion,new Color(.28f,.7f,1));
             GUI.EndScrollView();
             if(dragging)
-                GUI.Box(new Rect(area.xMax-145,pointer.y>area.center.y?area.y+4:area.yMax-27,125,22),$"正在移动 {selected.Count} 项",EditorStyles.helpBox);
+                GUI.Box(new Rect(area.xMax-145,pointer.y>area.center.y?area.y+4:area.yMax-27,125,22),AplText.Get("AvatarPoseLibraryEditor1", selected.Count),EditorStyles.helpBox);
             if(input.rawType==EventType.MouseUp) {dragging=false;pressed=-1;}
             if(todo.Count>0 && !queued && !AnimationMode.InAnimationMode() && !EditorApplication.isPlayingOrWillChangePlaymode)
             {
@@ -471,13 +475,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 Fields(lib,Toggles);
                 sync=EditorGUI.EndChangeCheck();
                 Fields(lib,"enableAutoResetAnim","suppressAdditiveAnimator","debugForceBuildError");
-                if(GUILayout.Button(Strings.Presets))
-                {
-                    var menu=new GenericMenu();
-                    foreach(var preset in DynamicVariables.Settings.SettingsPresets)
-                        menu.AddItem(new GUIContent(preset.defaultName),false,()=>{Edit(()=>preset.Apply(Data));Sync(false);});
-                    menu.ShowAsContext();
-                }
+                AdvancedOptions(lib);
             }
             int undo=Undo.GetCurrentGroup();
             if(serializedObject.ApplyModifiedProperties())
@@ -516,6 +514,14 @@ namespace com.hhotatea.avatar_pose_library.editor
                 if(detail.animationClip && images.TryGetValue(detail.animationClip.GetInstanceID(),out var status) && status.Warning!=null)
                     EditorGUILayout.HelpBox(status.Warning,status.Image?MessageType.Warning:MessageType.Error);
                 Fields(item,"name","animationClip","autoThumbnail","thumbnail");
+                EditorGUILayout.HelpBox(AplText.Get("IconHint"),MessageType.None);
+                if(detail.animationClip && images.TryGetValue(detail.animationClip.GetInstanceID(),out var frame) && frame.Image &&
+                    GUILayout.Button(AplText.Get("SaveIcon")))
+                {
+                    var path=EditorUtility.SaveFilePanelInProject(AplText.Get("SaveIcon"),"Pose","png",AplText.Get("SavePath"));
+                    var pose=detail;
+                    if(path!="")Later(()=>SaveIcon(Library,pose,frame.Image,path));
+                }
                 var tracking=item.FindPropertyRelative("tracking");
                 Fields(tracking,"loop","motionSpeed");
                 Fields(item,"beforeAnimationClip","afterAnimationClip","audioClip","target");
@@ -547,7 +553,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             foreach(string field in new[]{"loop","autoThumbnail","head","arm","foot","finger","locomotion","fx"})
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(Labels[field],GUILayout.Width(84));
+                GUILayout.Label(Labels[field],GUILayout.Width(93));
                 foreach(bool value in new[]{true,false})
                     if(GUILayout.Button(value?Strings.EnableAll:Strings.DisableAll))
                         Later(()=>ChangeSelection((p,i)=>{
@@ -561,11 +567,13 @@ namespace com.hhotatea.avatar_pose_library.editor
         public override void OnInspectorGUI()
         {
             float old=EditorGUIUtility.labelWidth;
-            try { EditorGUIUtility.labelWidth=100; Draw(); }
+            try { EditorGUIUtility.labelWidth=139; Draw(); }
             finally { EditorGUIUtility.labelWidth=old; }
         }
         void Draw()
         {
+            var choice=PickLanguage(AplText.Choice,false);
+            if(choice!=AplText.Choice){AplText.Choice=choice;issues=null;notice="";Repaint();}
             if(!Library.isInitialized || Data==null)
             {
                 EditorGUILayout.HelpBox(Strings.Welcome,MessageType.Info);
@@ -584,6 +592,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             GUILayout.Label(Strings.Title(Data.categories.Count),EditorStyles.boldLabel);
             advanced=GUILayout.Toggle(advanced,Strings.Advanced,EditorStyles.miniButton,GUILayout.Width(80));
             GUILayout.EndHorizontal();
+            if(GUILayout.Button(AplText.Get("Check")))issues=BuildChecks.Scan(Library);
+            Diagnostics();
             if(CollectionPanel()) return;
             Settings();
             var drop=EditorGUILayout.GetControlRect(false,40);
@@ -616,13 +626,15 @@ namespace com.hhotatea.avatar_pose_library.editor
             if(GUILayout.Button(Strings.Refresh)) Later(()=>Generate(rows.Select(r=>r.pose),true));
             if(GUILayout.Button(Strings.Clear)) { PreviewService.Clear(); images.Clear();deferred.Clear();notice=""; }
             GUILayout.EndHorizontal();
-            automatic=GUILayout.Toggle(automatic,Strings.Auto);
+            var auto=GUILayout.Toggle(automatic,Strings.Auto,new GUIStyle(EditorStyles.toggle){wordWrap=true});
+            if(auto!=automatic)EditorPrefs.SetBool(AplText.Pref+"auto",automatic=auto);
             if(AnimationMode.InAnimationMode() || EditorApplication.isPlayingOrWillChangePlaymode)
                 EditorGUILayout.HelpBox(Strings.Playing,MessageType.Info);
             GUILayout.BeginHorizontal();
             string next=EditorGUILayout.TextField(query,EditorStyles.toolbarSearchField,GUILayout.MinWidth(40));
             if(next!=query) { query=next; Later(Reindex); }
-            grid=GUILayout.Toolbar(grid?1:0,new[]{Strings.List,Strings.Grid},GUILayout.Width(102))==1;
+            var nextGrid=GUILayout.Toolbar(grid?1:0,new[]{Strings.List,Strings.Grid},GUILayout.Width(102))==1;
+            if(nextGrid!=grid)EditorPrefs.SetBool(AplText.Pref+"grid",grid=nextGrid);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             if(GUILayout.Button(Strings.SelectAll)) Later(()=>{selected.UnionWith(rows.Where(r=>r.pose!=null).Select(r=>r.pose));detail=null;});

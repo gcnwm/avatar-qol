@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -258,7 +259,6 @@ namespace com.hhotatea.avatar_pose_library.logic
                 float minValue = curve.keys.OrderByDescending(k => k.time).Last().value;
                 float maxValue = curve.keys.OrderByDescending(k => k.time).First().value;
 
-
                 var c = new AnimationCurve();
                 c.AddKey(0f, Mathf.Lerp(minValue, maxValue, time));
                 result.SetCurve(binding.path, binding.type, binding.propertyName, c);
@@ -266,7 +266,6 @@ namespace com.hhotatea.avatar_pose_library.logic
 
             return result;
         }
-
 
         public enum AnimationPart
         {
@@ -368,7 +367,7 @@ namespace com.hhotatea.avatar_pose_library.logic
 
         static void LogSkippedBinding(string clipName, EditorCurveBinding binding, string reason)
         {
-            Debug.LogWarning($"AvatarPoseLibrary: Skipping reset animation binding " +
+            Debug.LogWarning(AplText.Get("MotionBuilder1") +
                 $"'{clipName}:{binding.path}:{binding.type?.FullName ?? "<missing>"}:{binding.propertyName}'. {reason}");
         }
 
@@ -478,7 +477,7 @@ namespace com.hhotatea.avatar_pose_library.logic
 
                     if (!TryGetDefaultValue(root, binding, out var value))
                     {
-                        LogSkippedBinding(anim.name, binding, "The current value could not be resolved.");
+                        LogSkippedBinding(anim.name, binding, AplText.Get("MotionBuilder2"));
                         continue;
                     }
 

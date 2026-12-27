@@ -90,8 +90,8 @@ namespace com.hhotatea.avatar_pose_library.model
         public bool enableFxAnimator = true;
         public bool suppressAdditiveAnimator = true;
         public string parameterOverride = "";
+        public string menuLanguage = "";
 
-        [Tooltip("Throws a test exception during the APL build pipeline.")]
         public bool debugForceBuildError;
 
         public VRCExpressionsMenu target;
@@ -206,6 +206,7 @@ namespace com.hhotatea.avatar_pose_library.model
 
         private void CopySettingsFrom(AvatarPoseData source)
         {
+            menuLanguage = source.menuLanguage;
             thumbnail = source.thumbnail;
             enableHeightParam = source.enableHeightParam;
             enableSpeedParam = source.enableSpeedParam;

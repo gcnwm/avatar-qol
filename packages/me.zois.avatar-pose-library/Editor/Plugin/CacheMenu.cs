@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.IO;
 using UnityEditor;
@@ -7,44 +8,42 @@ namespace com.hhotatea.avatar_pose_library.editor
 {
     public static class CacheMenu
     {
-        private const string MenuPath = "Tools/Avatar Pose Library/Clear All Caches";
 
-        [MenuItem(MenuPath, false, 200)]
-        private static void ClearAllCaches()
+        public static void ClearAllCaches()
         {
             var cachePath = NormalizeCachePath(DynamicVariables.Settings.cachePath);
             if (!IsSafeCachePath(cachePath))
             {
                 EditorUtility.DisplayDialog(
-                    "Pose build cache",
-                    string.Format("Refusing to clear {0}", cachePath),
-                    "OK");
+                    AplText.Get("CacheMenu1"),
+                    string.Format(AplText.Get("CacheMenu2"), cachePath),
+                    AplText.Get("CacheMenu3"));
                 Debug.LogError(
-                    $"AvatarPoseLibrary.CacheMenu: Refused to delete unsafe cache path: {cachePath}");
+                    AplText.Get("CacheMenu4", cachePath));
                 return;
             }
 
             if (!AssetDatabase.IsValidFolder(cachePath))
             {
                 EditorUtility.DisplayDialog(
-                    "Pose build cache",
-                    string.Format("No cache at {0}", cachePath),
-                    "OK");
+                    AplText.Get("CacheMenu1"),
+                    string.Format(AplText.Get("CacheMenu5"), cachePath),
+                    AplText.Get("CacheMenu3"));
                 return;
             }
 
             var assetCount = AssetDatabase.FindAssets(string.Empty, new[] { cachePath }).Length;
             var cacheSize = GetDirectorySize(cachePath);
-            var formattedCacheSize = FormatBytes(cacheSize, "unknown");
+            var formattedCacheSize = FormatBytes(cacheSize, AplText.Get("CacheMenu6"));
             if (!EditorUtility.DisplayDialog(
-                    "Pose build cache",
+                    AplText.Get("CacheMenu1"),
                     string.Format(
-                        "Remove all files in {0}? ({1} assets, {2})",
+                        AplText.Get("CacheMenu7"),
                         cachePath,
                         assetCount,
                         formattedCacheSize),
-                    "Clear",
-                    "Cancel"))
+                    AplText.Get("CacheMenu8"),
+                    AplText.Get("CacheMenu9")))
             {
                 return;
             }
@@ -52,24 +51,24 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (!AssetDatabase.DeleteAsset(cachePath))
             {
                 Debug.LogError(
-                    $"AvatarPoseLibrary.CacheMenu: Failed to delete cache folder: {cachePath}");
+                    AplText.Get("CacheMenu10", cachePath));
                 EditorUtility.DisplayDialog(
-                    "Pose build cache",
-                    string.Format("Could not clear {0}", cachePath),
-                    "OK");
+                    AplText.Get("CacheMenu1"),
+                    string.Format(AplText.Get("CacheMenu11"), cachePath),
+                    AplText.Get("CacheMenu3"));
                 return;
             }
 
             AssetDatabase.Refresh();
             Debug.Log(
-                $"AvatarPoseLibrary.CacheMenu: Deleted {assetCount} cached assets from {cachePath}");
+                AplText.Get("CacheMenu12", assetCount, cachePath));
             EditorUtility.DisplayDialog(
-                "Pose build cache",
+                AplText.Get("CacheMenu1"),
                 string.Format(
-                    "Cleared {0} cached assets ({1}).",
+                    AplText.Get("CacheMenu13"),
                     assetCount,
                     formattedCacheSize),
-                "OK");
+                AplText.Get("CacheMenu3"));
         }
 
         public static string NormalizeCachePath(string path)
@@ -113,7 +112,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             catch (Exception exception)
             {
                 Debug.LogWarning(
-                    $"AvatarPoseLibrary.CacheMenu: Failed to calculate cache size: {exception.Message}");
+                    AplText.Get("CacheMenu14", exception.Message));
                 return -1;
             }
         }

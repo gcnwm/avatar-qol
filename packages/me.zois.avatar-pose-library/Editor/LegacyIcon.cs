@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using UnityEditor;
 using UnityEngine;
@@ -35,7 +36,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 {
                     var file=AssetDatabase.GUIDToAssetPath(path);
                     if(file.EndsWith("/AvatarPoseLibrary.cs") && !file.StartsWith("Packages/me.zois.avatar-pose-library/"))
-                        Debug.LogWarning($"发现另一份姿势组件 {file}。请关闭 Unity，先备份并运行 tools/migration/Check.ps1，确认后移除重复脚本。");
+                        Debug.LogWarning(AplText.Get("LegacyIcon2", file));
                 }
             };
         }

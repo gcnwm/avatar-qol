@@ -1,6 +1,7 @@
 using com.hhotatea.avatar_pose_library.model;
 using nadena.dev.modular_avatar.core;
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace com.hhotatea.avatar_pose_library.logic
 {
@@ -11,6 +12,13 @@ namespace com.hhotatea.avatar_pose_library.logic
             var result = new GameObject("");
             var parameters = result.AddComponent<ModularAvatarParameters>();
 
+            parameters.parameters.AddRange(Describe(library));
+            return result;
+        }
+
+        public static List<ParameterConfig> Describe(AvatarPoseData library)
+        {
+            var parameters=new List<ParameterConfig>();
             foreach (var parameter in library.Parameters)
             {
                 AddParameter(parameters, parameter, ParameterSyncType.Int, true);
@@ -116,18 +124,18 @@ namespace com.hhotatea.avatar_pose_library.logic
                 ParameterSyncType.Bool,
                 true);
 
-            return result;
+            return parameters;
         }
 
         private static void AddParameter(
-            ModularAvatarParameters parameters,
+            List<ParameterConfig> parameters,
             string name,
             ParameterSyncType syncType,
             bool localOnly,
             float defaultValue = 0f,
             bool saved = false)
         {
-            parameters.parameters.Add(new ParameterConfig
+            parameters.Add(new ParameterConfig
             {
                 nameOrPrefix = name,
                 syncType = syncType,

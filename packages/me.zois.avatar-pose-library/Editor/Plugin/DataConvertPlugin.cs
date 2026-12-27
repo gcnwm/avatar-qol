@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using System.Linq;
 using VRC.SDK3.Avatars.ScriptableObjects;
@@ -23,18 +24,19 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             InPhase(BuildPhase.Generating)
                 .BeforePlugin("nadena.dev.modular-avatar")
-                .Run("AvatarPose: Data Converting...", ctx =>
+                .Run(AplText.Get("DataConvertPlugin1"), ctx =>
                 {
                     if (PreviewService.IsPreview(ctx.AvatarRootObject)) return;
                     var settings = ctx.AvatarRootObject
                         .GetComponentsInChildren<AvatarPoseLibrary>()
                         .Where(setting => setting.data != null)
                         .ToArray();
+                    BuildChecks.Report(settings);
                     if (settings.Length > 0) ctx.GetState<ShapeLinks>().Read(ctx.AvatarRootObject);
                     if (settings.Any(setting => setting.data.debugForceBuildError))
                     {
                         throw new InvalidOperationException(
-                            "AvatarPoseLibrary: Forced build error for debugging.");
+                            AplText.Get("DataConvertPlugin2"));
                     }
                     // ターゲット未指定のデータを統合して処理
                     var combinedData = AvatarPoseData.Combine(
@@ -265,7 +267,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (!cachedAnimator)
             {
                 Debug.LogWarning(
-                    "AvatarPoseLibrary: The cached FX animator is missing. Rebuilding it for this build.");
+                    AplText.Get("DataConvertPlugin3"));
                 cachedAnimator = AnimatorBuilder.BuildFxAnimator(data, overrideWriteDefault);
             }
 

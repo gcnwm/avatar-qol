@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using UnityEngine;
 using VRC.SDK3.Avatars.Components;
 using UnityEditor;
@@ -59,7 +60,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             var descriptor = contextObject.GetComponentInParent<VRCAvatarDescriptor>(true);
             if (!descriptor)
             {
-                Debug.LogWarning("VRCAvatarDescriptor が見つかりません。");
+                Debug.LogWarning(AplText.Get("ThumbnailGenerator1"));
                 return;
             }
 
@@ -118,7 +119,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 return null;
             }
 
-            if (AnimationMode.InAnimationMode()) throw new InvalidOperationException("Animation Mode is already active.");
+            if (AnimationMode.InAnimationMode()) throw new InvalidOperationException(AplText.Get("ThumbnailGenerator2"));
             foreach (var reset in restore) reset();
             avatarGO.SetActive(true);
             try

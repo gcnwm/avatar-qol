@@ -183,6 +183,8 @@ namespace Gcnwm.Tests
             DestroyImmediate(editor);
             Assert.IsFalse(scene.isDirty);
             Check("open");
+            foreach(var code in AplText.Codes){lib.data.menuLanguage=code;Check("menu-"+code);}
+            lib.data.menuLanguage="";
             const string path="Assets/SavedLibrary.asset";
             var asset=AssetDatabase.LoadAssetAtPath<PoseCollection>(path);
             if(!asset)
@@ -253,6 +255,7 @@ namespace Gcnwm.Tests
                 win.captureSkin=skins[(int)index==0?"LightSkin":"DarkSkin"];
                 win.Paint();
             }
+            var previousChoice=AplText.Choice;
             var clips=Enumerable.Range(0,8).Select(i=>new AnimationClip{name="Pose "+i}).ToArray();
             try
             {
@@ -264,14 +267,16 @@ namespace Gcnwm.Tests
                         AnimationUtility.SetEditorCurve(clips[i],EditorCurveBinding.FloatCurve("Arm"+sign,typeof(Transform),"m_LocalPosition.y"),
                             AnimationCurve.Constant(0,1,1.2f+.25f*Mathf.Sin(angle)));
                     }
+                foreach(var code in AplText.Codes)
                 foreach(int theme in new[]{1,0})
                 {
+                    AplText.Choice=code;
                     Theme(theme);
                     string label=EditorGUIUtility.isProSkin?"dark":"light";
                     Debug.Log("INSPECTOR theme "+label);
                     foreach(int w in theme==1?new[]{300,450,800}:new[]{450})
                     {
-                        void Shot(string key,int h=690)=>win.Save(label+"-"+key,w,h);
+                        void Shot(string key,int h=690)=>win.Save(code+"-"+label+"-"+key,w,h+90);
                         lib.data.categories.Clear();
                         ui.selected.Clear();ui.scroll=Vector2.zero;ui.query="";ui.notice="";ui.grid=false;ui.batch=false;
                         ui.images.Clear();ui.pending=null;ui.Reindex();
@@ -287,8 +292,12 @@ namespace Gcnwm.Tests
                         }
                         ui.Reindex();
                         ui.Generate(g.poses.Take(4),false,false);
-                        ui.notice="新建 2 组，新增 8 项。跳过 0";
-                        Shot("list");
+                        ui.notice=Strings.Summary(2,8,0,0,0,0);
+                        Shot("list",795);
+                        ui.advanced=true;Shot("advanced",1000);ui.advanced=false;
+                        g.poses[0].animationClip=null;
+                        ui.issues=BuildChecks.Scan(lib);Shot("diagnostics",880);
+                        ui.issues=null;g.poses[0].animationClip=clips[0];
                         void Pointer(EventType kind,int y) => win.SendEvent(new Event{
                             type=kind,mousePosition=new Vector2(70,ui.viewport.y+6+y),button=0});
                         Pointer(EventType.MouseDown,48);
@@ -302,10 +311,10 @@ namespace Gcnwm.Tests
                         ui.grid=false;
                         ui.notice="";
                         ui.Select(1,false,false);
-                        Shot("detail",1120);
+                        Shot("detail",1330);
                         ui.Select(3,true,false);
                         ui.batch=true;
-                        Shot("batch",958);
+                        Shot("batch",1080);
                         ui.batch=false;ui.selected.Clear();ui.query="坐";ui.Reindex();
                         Shot("search");
                         ui.query="";ui.Reindex();
@@ -347,6 +356,7 @@ namespace Gcnwm.Tests
             }
             finally
             {
+                AplText.Choice=previousChoice;
                 Array.Copy(saved,styles,styles.Length);
                 skin.SetValue(null,original);
                 typeof(EditorStyles).GetField("s_Current",Static).SetValue(null,saved[(int)original]);

@@ -1,3 +1,4 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
 using com.hhotatea.avatar_pose_library.logic;
 using nadena.dev.ndmf;
@@ -17,7 +18,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             InPhase(BuildPhase.Optimizing)
                 .AfterPlugin("nadena.dev.modular-avatar")
                 .BeforePlugin("com.anatawa12.avatar-optimizer")
-                .Run("AvatarPose: Replace thumbnail...", ctx =>
+                .Run(AplText.Get("AutoThumbnailPlugin1"), ctx =>
                 {
                     if (PreviewService.TakeSnapshot(ctx.AvatarRootObject)) return;
                     var settings = ctx.AvatarRootObject.GetComponentsInChildren<AvatarPoseLibrary>();
@@ -28,7 +29,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         {
                             if (UnityEditor.AnimationMode.InAnimationMode())
                             {
-                                UnityEngine.Debug.LogWarning("APL: AnimationMode 已开启，保留原图标。");
+                                UnityEngine.Debug.LogWarning(AplText.Get("AutoThumbnailPlugin2"));
                                 Object.DestroyImmediate(setting);
                                 continue;
                             }
@@ -57,12 +58,12 @@ namespace com.hhotatea.avatar_pose_library.editor
                                                 try
                                                 {
                                                     var icon = capture.Capture(pose.animationClip, cameraSettings);
-                                                    if (!icon) throw new InvalidOperationException("未生成缩略图");
+                                                    if (!icon) throw new InvalidOperationException(AplText.Get("AutoThumbnailPlugin3"));
                                                     control.icon = icon;
                                                 }
                                                 catch (Exception error)
                                                 {
-                                                    UnityEngine.Debug.LogWarning($"APL: {pose.name} 保留原图标。{error.Message}");
+                                                    UnityEngine.Debug.LogWarning(AplText.Get("AutoThumbnailPlugin4", pose.name, error.Message));
                                                 }
                                             }
                                         }

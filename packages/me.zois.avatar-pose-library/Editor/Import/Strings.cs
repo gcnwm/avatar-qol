@@ -1,95 +1,105 @@
+using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System.Collections.Generic;
 
 namespace Gcnwm.AplFolderImport
 {
     internal static class Strings
     {
-        internal static readonly Dictionary<string,string> Labels = new()
+        static string cachedLanguage;
+        static Dictionary<string,string> labels;
+        internal static Dictionary<string,string> Labels
         {
-            ["name"]="名称",["thumbnail"]="图标",["target"]="目标菜单",["settings"]="设置菜单",
-            ["enableHeightParam"]="高度",["enableSpeedParam"]="速度",["enableMirrorParam"]="镜像",
-            ["enableTrackingParam"]="追踪",["enableDeepSync"]="深度同步",["enablePoseSpace"]="姿势空间",
-            ["enableUseCache"]="使用构建缓存",["enableLocomotionAnimator"]="生成移动动画层",
-            ["enableFxAnimator"]="生成特效动画层",["enableAutoResetAnim"]="自动重置动画",
-            ["suppressAdditiveAnimator"]="抑制叠加动画层",["parameterOverride"]="参数标识覆盖",
-            ["debugForceBuildError"]="诊断：强制构建失败",["writeDefaultType"]="写入默认值",
-            ["animationClip"]="姿势动画",["beforeAnimationClip"]="前置动画",["afterAnimationClip"]="后置动画",
-            ["audioClip"]="音频",["autoThumbnail"]="自动图标",["head"]="头部",["arm"]="手臂",
-            ["foot"]="脚部",["finger"]="手指",["locomotion"]="移动",["fx"]="特效",
-            ["motionSpeed"]="播放速度",["loop"]="循环"
+            get {
+                if(cachedLanguage!=AplText.Language){cachedLanguage=AplText.Language; labels=MakeLabels();}
+                return labels;
+            }
+        }
+        static Dictionary<string,string> MakeLabels()=>new()
+        {
+            ["menuLanguage"]=AplText.Get("MenuLanguage"),["name"]=AplText.Get("name"),["thumbnail"]=AplText.Get("thumbnail"),["target"]=AplText.Get("target"),["settings"]=AplText.Get("settings"),
+            ["enableHeightParam"]=AplText.Get("enableHeightParam"),["enableSpeedParam"]=AplText.Get("enableSpeedParam"),["enableMirrorParam"]=AplText.Get("enableMirrorParam"),
+            ["enableTrackingParam"]=AplText.Get("enableTrackingParam"),["enableDeepSync"]=AplText.Get("enableDeepSync"),["enablePoseSpace"]=AplText.Get("enablePoseSpace"),
+            ["enableUseCache"]=AplText.Get("enableUseCache"),["enableLocomotionAnimator"]=AplText.Get("enableLocomotionAnimator"),
+            ["enableFxAnimator"]=AplText.Get("enableFxAnimator"),["enableAutoResetAnim"]=AplText.Get("enableAutoResetAnim"),
+            ["suppressAdditiveAnimator"]=AplText.Get("suppressAdditiveAnimator"),["parameterOverride"]=AplText.Get("parameterOverride"),
+            ["debugForceBuildError"]=AplText.Get("debugForceBuildError"),["writeDefaultType"]=AplText.Get("writeDefaultType"),
+            ["animationClip"]=AplText.Get("animationClip"),["beforeAnimationClip"]=AplText.Get("beforeAnimationClip"),["afterAnimationClip"]=AplText.Get("afterAnimationClip"),
+            ["audioClip"]=AplText.Get("audioClip"),["autoThumbnail"]=AplText.Get("autoThumbnail"),["head"]=AplText.Get("head"),["arm"]=AplText.Get("arm"),
+            ["foot"]=AplText.Get("foot"),["finger"]=AplText.Get("finger"),["locomotion"]=AplText.Get("locomotion"),["fx"]=AplText.Get("fx"),
+            ["motionSpeed"]=AplText.Get("motionSpeed"),["loop"]=AplText.Get("loop")
         };
-        internal const string Deferred = "图片超过缓存容量，先生成可见和已选项，其余滚动到时生成。";
-        internal const string Pose = "姿势";
-        internal const string NoClip = "缺少动画";
-        internal const string ChooseFolder = "选择项目内的文件夹";
-        internal const string InvalidFolder = "请选择项目内的文件夹";
-        internal const string SceneOnly = "请从场景中的角色生成预览";
-        internal const string Generate = "生成预览";
-        internal const string Preparing = "准备角色，期间编辑器会暂时停顿";
-        internal const string EmptyClips = "没有可预览的动画";
-        internal const string Cancelled = "已取消，再次生成可继续";
-        internal const string Group = "组设置";
-        internal const string Sync = "同步";
-        internal const string Missing = "来源缺失";
-        internal const string Waiting = "未生成";
-        internal const string Failed = "失败";
-        internal const string Warning = "有警告";
-        internal const string Stale = "可能过期";
-        internal const string Ready = "已生成";
-        internal const string Locate = "定位";
-        internal const string Move = "移动姿势";
-        internal const string Match = "跟随角色";
-        internal const string On = "始终开启";
-        internal const string Off = "始终关闭";
-        internal const string Presets = "应用预设…";
-        internal const string GenerateGroup = "生成本组预览";
-        internal const string Up = "上移";
-        internal const string Down = "下移";
-        internal const string DeleteGroup = "删除组";
-        internal const string Delete = "删除";
-        internal const string Cancel = "取消";
-        internal const string Done = "完成";
-        internal const string Details = "姿势详情";
-        internal const string Tracking = "追踪";
-        internal const string LocateClip = "定位动画";
-        internal const string Batch = "批量设置";
-        internal const string Deselect = "取消选择";
-        internal const string Rename = "按顺序改名";
-        internal const string SetSpeed = "设置速度";
-        internal const string EnableAll = "全开";
-        internal const string DisableAll = "全关";
-        internal const string Welcome = "初始化后，把动画或文件夹拖到这里。";
-        internal const string Initialize = "初始化姿势库";
-        internal const string Advanced = "高级设置";
-        internal const string Drop = "＋  拖入动画或文件夹创建组";
-        internal const string Split = "子目录拆组";
-        internal const string Pick = "选文件夹";
-        internal const string CreateGroup = "新建组";
-        internal const string NewGroup = "新组";
-        internal const string SyncTitle = "同步 · ";
-        internal const string Append = "确认追加";
-        internal const string Refresh = "重新生成";
-        internal const string Clear = "清除预览图";
-        internal const string Auto = "自动预览可见项（首次会暂停编辑器）";
-        internal const string Playing = "请先退出动画预览和播放模式。";
-        internal const string List = "列表";
-        internal const string Grid = "网格";
-        internal const string SelectAll = "全选";
-        internal const string Expand = "全展开";
-        internal const string Collapse = "全折叠";
-        internal const string NoResults = "没有匹配的姿势";
-        internal const string Hint = "拖动姿势可排序或移入其他组。按 Ctrl 多选，按 Shift 连选。VRCFury 等裁剪插件尚未验证。";
-        internal const string Edit = "编辑姿势库";
-        internal const string Loose = "散装动画";
-        internal const string Keep = "保留  ";
-        internal const string Kept = "。保留 ";
-        internal const string Items = " 项";
-        internal static string Selected(int n) => $"已选 {n}";
-        internal static string Title(int n) => $"姿势库   ·   {n} 组";
-        internal static string Progress(int n,int total) => $"正在生成 {n} / {total}";
-        internal static string Processed(int n) => $"已处理 {n} 个动画";
-        internal static string Changes(int n,int missing) => $"新增 {n} 项，来源中缺少 {missing} 项。保留原顺序、名称和设置。";
+        internal static string Deferred => AplText.Get("Deferred");
+        internal static string Pose => AplText.Get("Pose");
+        internal static string NoClip => AplText.Get("NoClip");
+        internal static string ChooseFolder => AplText.Get("ChooseFolder");
+        internal static string InvalidFolder => AplText.Get("InvalidFolder");
+        internal static string SceneOnly => AplText.Get("SceneOnly");
+        internal static string Generate => AplText.Get("Generate");
+        internal static string Preparing => AplText.Get("Preparing");
+        internal static string EmptyClips => AplText.Get("EmptyClips");
+        internal static string Cancelled => AplText.Get("Cancelled");
+        internal static string Group => AplText.Get("Group");
+        internal static string Sync => AplText.Get("Sync");
+        internal static string Missing => AplText.Get("Missing");
+        internal static string Waiting => AplText.Get("Waiting");
+        internal static string Failed => AplText.Get("Failed");
+        internal static string Warning => AplText.Get("Warning");
+        internal static string Stale => AplText.Get("Stale");
+        internal static string Ready => AplText.Get("Ready");
+        internal static string Locate => AplText.Get("Locate");
+        internal static string Move => AplText.Get("Move");
+        internal static string Match => AplText.Get("Match");
+        internal static string On => AplText.Get("On");
+        internal static string Off => AplText.Get("Off");
+        internal static string Presets => AplText.Get("Presets");
+        internal static string GenerateGroup => AplText.Get("GenerateGroup");
+        internal static string Up => AplText.Get("Up");
+        internal static string Down => AplText.Get("Down");
+        internal static string DeleteGroup => AplText.Get("DeleteGroup");
+        internal static string Delete => AplText.Get("Delete");
+        internal static string Cancel => AplText.Get("Cancel");
+        internal static string Done => AplText.Get("Done");
+        internal static string Details => AplText.Get("Details");
+        internal static string Tracking => AplText.Get("enableTrackingParam");
+        internal static string LocateClip => AplText.Get("LocateClip");
+        internal static string Batch => AplText.Get("Batch");
+        internal static string Deselect => AplText.Get("Deselect");
+        internal static string Rename => AplText.Get("Rename");
+        internal static string SetSpeed => AplText.Get("SetSpeed");
+        internal static string EnableAll => AplText.Get("EnableAll");
+        internal static string DisableAll => AplText.Get("DisableAll");
+        internal static string Welcome => AplText.Get("Welcome");
+        internal static string Initialize => AplText.Get("Initialize");
+        internal static string Advanced => AplText.Get("Advanced");
+        internal static string Drop => AplText.Get("Drop");
+        internal static string Split => AplText.Get("Split");
+        internal static string Pick => AplText.Get("Pick");
+        internal static string CreateGroup => AplText.Get("CreateGroup");
+        internal static string NewGroup => AplText.Get("NewGroup");
+        internal static string SyncTitle => AplText.Get("SyncTitle");
+        internal static string Append => AplText.Get("Append");
+        internal static string Refresh => AplText.Get("Refresh");
+        internal static string Clear => AplText.Get("Clear");
+        internal static string Auto => AplText.Get("Auto");
+        internal static string Playing => AplText.Get("Playing");
+        internal static string List => AplText.Get("List");
+        internal static string Grid => AplText.Get("Grid");
+        internal static string SelectAll => AplText.Get("SelectAll");
+        internal static string Expand => AplText.Get("Expand");
+        internal static string Collapse => AplText.Get("Collapse");
+        internal static string NoResults => AplText.Get("NoResults");
+        internal static string Hint => AplText.Get("Hint");
+        internal static string Edit => AplText.Get("Edit");
+        internal static string Loose => AplText.Get("Loose");
+        internal static string Keep => AplText.Get("Keep");
+        internal static string Kept => AplText.Get("Kept");
+        internal static string Items => AplText.Get("Items");
+        internal static string Selected(int n) => AplText.Get("Selected", n);
+        internal static string Title(int n) => AplText.Get("Title", n);
+        internal static string Progress(int n,int total) => AplText.Get("Progress", n, total);
+        internal static string Processed(int n) => AplText.Get("Processed", n);
+        internal static string Changes(int n,int missing) => AplText.Get("Changes", n, missing);
         internal static string Summary(int groups,int added,int duplicates,int empty,int nested,int unsupported) =>
-            $"新建 {groups} 组，新增 {added} 项。跳过 {duplicates+empty+nested+unsupported}（重复 {duplicates}，空目录 {empty}，重叠目录 {nested}，无动画 {unsupported}）";
+            AplText.Get("Summary", groups, added, duplicates+empty+nested+unsupported, duplicates, empty, nested, unsupported);
     }
 }
