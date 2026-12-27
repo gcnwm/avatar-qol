@@ -28,16 +28,21 @@ namespace Gcnwm.AplFolderImport
         {
             var window = GetWindow<GroupPreview>("APL · MA 整组预览");
             if (window.library == target) return;
-            window.Clear();
+            window.Detach();
             window.library = target;
             window.index = window.page = 0;
         }
 
-        private void OnDisable() => Clear();
+        private void OnDisable() => Detach();
 
         private void Clear()
         {
             PreviewService.Clear();
+            Detach();
+        }
+
+        private void Detach()
+        {
             frames.Clear();
             warning = null;
             revision++;
@@ -81,8 +86,8 @@ namespace Gcnwm.AplFolderImport
                         if (!this || ticket != revision || !source || source != library || !avatar ||
                             AnimationMode.InAnimationMode() || EditorApplication.isPlayingOrWillChangePlaymode) return;
                         try { RenderGroup(avatar, source.data, group, frames, page); }
-                        catch (OperationCanceledException) { Clear(); }
-                        catch (Exception error) { Clear(); warning = error.Message; Debug.LogException(error); }
+                        catch (OperationCanceledException) { Detach(); }
+                        catch (Exception error) { Detach(); warning = error.Message; Debug.LogException(error); }
                         finally { EditorUtility.ClearProgressBar(); Repaint(); }
                     };
                 }
@@ -119,13 +124,14 @@ namespace Gcnwm.AplFolderImport
                 .Skip(page * PreviewService.PageSize).Take(PreviewService.PageSize).ToArray();
             if (poses.Length == 0) return;
 
-            var images = PreviewService.Render(avatar, DynamicVariables.GetCameraSettings(data),
+            var images = PreviewService.RenderFrames(avatar, DynamicVariables.GetCameraSettings(data),
                 poses.Select(p => p.animationClip).ToArray(), i =>
                     EditorUtility.DisplayCancelableProgressBar("APL", i == 0
                         ? "检查缓存，必要时同步烘焙（期间无法取消）"
                         : $"处理预览 {i + 1}/{poses.Length}", (float)i / poses.Length));
             for (int i = 0; i < poses.Length; i++)
-                frames.Add((poses[i].GetDisplayName(poses[i].animationClip.name), images[i]));
+                frames.Add(((images[i].Warning == null ? "" : "⚠ " + images[i].Warning + " · ") +
+                    poses[i].GetDisplayName(poses[i].animationClip.name), images[i].Image));
         }
     }
 }

@@ -114,6 +114,7 @@ namespace Gcnwm.Tests
         Texture2D Build(bool legacy, AnimationClip clip)
         {
             var copy = Object.Instantiate(root);
+            copy.SetActive(true);
             try
             {
                 if (legacy) Object.DestroyImmediate(copy.GetComponent<AvatarPoseLibrary>());
@@ -129,9 +130,14 @@ namespace Gcnwm.Tests
         [TestCase("BoneProxy")]
         [TestCase("BlendshapeSync")]
         [TestCase("Smile")]
+        [TestCase("HumanMergeArmature")]
+        [TestCase("HumanBoneProxy")]
         public void Compare(string variant)
         {
-            var clip = Pose(100);
+            var human = variant.StartsWith("Human");
+            var clip = human ? HumanSetup() : Pose(100);
+            if (!human)
+            {
             var bone = Child("Rig");
             var hand = Child("Hand",bone.transform);
             hand.transform.localPosition = new Vector3(.45f,.9f,0);
@@ -162,6 +168,29 @@ namespace Gcnwm.Tests
                 var reference = new AvatarObjectReference();
                 reference.Set(root.transform.Find("Face").gameObject);
                 sync.Bindings.Add(new BlendshapeBinding { ReferenceMesh=reference, Blendshape="Smile", LocalBlendshape="Smile" });
+            }
+            }
+            else
+            {
+                var wrist = root.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.LeftHand);
+                var outfit = Child("Sleeve");
+                if (variant.EndsWith("MergeArmature"))
+                {
+                    var cuff = Child(wrist.name, outfit.transform);
+                    cuff.transform.position = wrist.position;
+                    Part(cuff.transform,Vector3.right*.08f,new Vector3(.24f,.19f,.19f),Color.magenta);
+                    outfit.AddComponent<ModularAvatarMergeArmature>().mergeTarget.Set(wrist.parent.gameObject);
+                }
+                else
+                {
+                    Part(outfit.transform,Vector3.up*.12f,Vector3.one*.19f,Color.green);
+                    var proxy = outfit.AddComponent<ModularAvatarBoneProxy>();
+                    proxy.attachmentMode = BoneProxyAttachmentMode.AsChildAtRoot;
+                    proxy.target = wrist;
+                }
+                root.transform.SetPositionAndRotation(new Vector3(2,0,3),Quaternion.Euler(0,18,0));
+                root.transform.localScale = Vector3.one*.85f;
+                root.SetActive(false);
             }
             var library = root.AddComponent<AvatarPoseLibrary>();
             library.data = new AvatarPoseData { name="Test", categories = { new PoseCategory {
@@ -215,7 +244,7 @@ namespace Gcnwm.Tests
             int equalSizeDiff = actual.Zip(sameSize.GetPixels32(), (a,b)=>a.Equals(b)).Count(x=>!x);
             int oldHighDiff = oldHigh.GetPixels32().Zip(sameSize.GetPixels32(),(a,b)=>a.Equals(b)).Count(x=>!x);
             Log($"{variant} oldHighDiff={oldHighDiff} equalSizeDiff={equalSizeDiff}");
-            if (Optimizer != null || variant == "BlendshapeSync") Assert.Greater(oldHighDiff,0);
+            if (!human && (Optimizer != null || variant == "BlendshapeSync")) Assert.Greater(oldHighDiff,0);
             Assert.Zero(equalSizeDiff);
         }
 
@@ -300,8 +329,8 @@ namespace Gcnwm.Tests
             finally { AnimationMode.StopAnimationMode(); }
             AnimationUtility.SetEditorCurve(clips[0], EditorCurveBinding.FloatCurve("Face",typeof(SkinnedMeshRenderer),
                 "blendShape.Missing"), AnimationCurve.Constant(0,1,1));
-            Assert.Throws<InvalidOperationException>(()=>Service.Render(avatar,lens,clips));
-            Assert.Zero(Service.Bytes);
+            Assert.IsNull(Service.RenderFrames(avatar,lens,clips)[0].Warning);
+            Assert.Positive(Service.Bytes);
         }
 
         static string Counts() => string.Join(",",new[] {typeof(Texture2D),typeof(RenderTexture),typeof(Mesh),
@@ -325,7 +354,8 @@ namespace Gcnwm.Tests
             {
                 Service.Render(avatar,lens,clips,refresh:true);
                 Assert.Throws<OperationCanceledException>(() => Service.Render(avatar,lens,clips,j=>j==1,true));
-                Assert.Zero(Service.Bytes);
+                Assert.Positive(Service.Bytes);
+                Service.Clear();
             }
             Log("after " + Counts());
             Assert.AreEqual(counts,Counts());
@@ -334,7 +364,226 @@ namespace Gcnwm.Tests
             Assert.IsTrue(mesh);
             Assert.AreSame(mesh,root.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh);
             Assert.Throws<InvalidOperationException>(() => Service.Render(avatar,lens,clips,j=>j == 1 ? throw new InvalidOperationException() : false));
+            Assert.Positive(Service.Bytes);
+        }
+
+        AnimationClip HumanSetup()
+        {
+            var bones = new List<Transform> { root.transform };
+            Transform Bone(string name, Transform parent, float x, float y, float z=0)
+            {
+                var t = Child(name,parent).transform;
+                t.localPosition = new Vector3(x,y,z);
+                bones.Add(t);
+                return t;
+            }
+            var hips = Bone("Hips",root.transform,0,.95f);
+            var chest = Bone("Chest",Bone("Spine",hips,0,.16f),0,.22f);
+            var head = Bone("Head",Bone("Neck",chest,0,.18f),0,.12f);
+            Part(head,Vector3.forward*.24f,Vector3.one*.12f,Color.red);
+            foreach (var side in new[]{"Left","Right"})
+            {
+                int s = side=="Left" ? -1 : 1;
+                var thigh = Bone(side+"UpperLeg",hips,s*.1f,-.05f);
+                var calf = Bone(side+"LowerLeg",thigh,0,-.42f,.02f);
+                Bone(side+"Toes",Bone(side+"Foot",calf,0,-.41f,-.02f),0,0,.15f);
+                var shoulder = Bone(side+"Shoulder",chest,s*.08f,.11f);
+                var upper = Bone(side+"UpperArm",shoulder,s*.12f,0);
+                var lower = Bone(side+"LowerArm",upper,s*.29f,0,-.01f);
+                var hand = Bone(side+"Hand",lower,s*.26f,0,.01f);
+                foreach (var arm in new[]{upper,lower})
+                    Part(arm,Vector3.right*s*.13f,new Vector3(.33f,.14f,.14f),Color.blue);
+                Part(hand,Vector3.zero,Vector3.one*.17f,Color.yellow);
+            }
+            var desc = new HumanDescription {
+                skeleton=bones.Select(t=>new SkeletonBone { name=t.name,position=t.localPosition,
+                    rotation=t.localRotation,scale=t.localScale }).ToArray(),
+                human=bones.Skip(1).Select(t=>new HumanBone { boneName=t.name,humanName=t.name,
+                    limit=new HumanLimit {useDefaultValues=true} }).ToArray(),
+                upperArmTwist=.5f,lowerArmTwist=.5f,upperLegTwist=.5f,lowerLegTwist=.5f,armStretch=.05f,legStretch=.05f
+            };
+            var rig = Own(AvatarBuilder.BuildHumanAvatar(root,desc));
+            Assert.IsTrue(rig.isValid && rig.isHuman);
+            var animator = root.GetComponent<Animator>();
+            animator.avatar = rig;
+            animator.Rebind();
+            Assert.AreSame(head,animator.GetBoneTransform(HumanBodyBones.Head));
+            return Muscle(1);
+        }
+
+        AnimationClip Muscle(int i)
+        {
+            var clip = Own(new AnimationClip());
+            void Curve(string key,float v,Type type=null,string path="") =>
+                AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve(path,type??typeof(Animator),key),
+                    AnimationCurve.Constant(0,1,v));
+            foreach (var name in HumanTrait.MuscleName)
+                Curve(name,name=="Left Arm Down-Up" ? .6f-i*.01f : name=="Head Turn Left-Right" ? .2f : 0);
+            foreach (var axis in "xyz") { Curve("RootT."+axis,axis=='y'?1:0); Curve("RootQ."+axis,0); }
+            Curve("RootQ.w",1);
+            for(int k=0;k<28;k++) Curve("m_LocalPosition.y",0,typeof(Transform),"Extra"+k);
+            return clip;
+        }
+
+        [Test]
+        public void FullRequest()
+        {
+            var a = HumanSetup();
+            var b = Muscle(80);
+            var aba = Service.Render(avatar,lens,new[]{a,b,Own(Object.Instantiate(a))});
+            CollectionAssert.AreEqual(aba[0].GetPixels32(),aba[2].GetPixels32());
+            Assert.IsFalse(aba[0].GetPixels32().SequenceEqual(aba[1].GetPixels32()));
+            for(int i=0;i<380;i++) Child("Extra"+i);
+            for(int i=0;i<26;i++) Part(root.transform,Vector3.zero,Vector3.one*.01f,Color.red);
+            var clips = Enumerable.Range(1,85).Select(Muscle).ToArray();
+            Log($"scale components={root.GetComponentsInChildren<Component>().Length} transforms={root.GetComponentsInChildren<Transform>().Length} renderers={root.GetComponentsInChildren<Renderer>().Length} triangles={root.GetComponentsInChildren<MeshFilter>().Sum(f=>f.sharedMesh.triangles.Length/3)} curves={AnimationUtility.GetCurveBindings(clips[0]).Length}");
+            double Measure(string label,int expected)
+            {
+                int shots = Service.Shots;
+                var time = Watch.StartNew();
+                var frames = Service.RenderFrames(avatar,lens,clips);
+                time.Stop();
+                Log($"{label} totalMs={time.Elapsed.TotalMilliseconds:F2} shots={Service.Shots-shots}");
+                Assert.IsTrue(frames.All(f=>f.Image),frames[0].Warning);
+                Assert.AreEqual(expected,Service.Shots-shots);
+                return time.Elapsed.TotalMilliseconds;
+            }
+            Measure("cold",85);
+            double warm = Measure("warm",0);
+            AnimationUtility.SetEditorCurve(clips[0],EditorCurveBinding.FloatCurve("",typeof(Animator),"Left Arm Down-Up"),AnimationCurve.Constant(0,1,.99f));
+            Measure("edit",1);
+            var library = root.AddComponent<AvatarPoseLibrary>();
+            library.data = new AvatarPoseData { name="Renamed" };
+            Array.Reverse(clips);
+            Measure("sort",0);
+            Assert.Less(warm,50);
+        }
+
+
+        [Test]
+        public void ResumeAndIsolate()
+        {
+            var clips = new[]{Pose(10),Pose(20),Pose(30)};
+            int start = Service.Shots;
+            Assert.Throws<OperationCanceledException>(()=>Service.Render(avatar,lens,clips,j=>j==2));
+            Assert.AreEqual(start+2,Service.Shots);
+            var result = Service.RenderFrames(avatar,lens,new[]{clips[0],null,clips[2]});
+            Assert.IsTrue(result[0].Image && result[1].Failed && result[2].Image);
+            Service.Render(avatar,lens,clips);
+            Assert.AreEqual(start+3,Service.Shots);
+            var type = Type.GetType("Gcnwm.AplFolderImport.GroupPreview, Gcnwm.AplFolderImport.Editor",true);
+            int baked = Service.Bakes;
+            typeof(Service).GetMethod("ReleaseScene",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static).Invoke(null,null);
+            var window = (EditorWindow)ScriptableObject.CreateInstance(type);
+            Object.DestroyImmediate(window);
+            Service.Render(avatar,lens,clips);
+            Assert.AreEqual(baked,Service.Bakes);
+            Assert.AreEqual(start+3,Service.Shots);
+            Object.DestroyImmediate(root);
+            typeof(Service).GetMethod("Maintain",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static).Invoke(null,null);
             Assert.Zero(Service.Bytes);
         }
+
+        [Test]
+        public void DependencyEdits()
+        {
+            var clips = new[]{Pose(40)};
+            var skin = root.GetComponentInChildren<SkinnedMeshRenderer>();
+            var bone = Child("Wrist");
+            var accessory = Child("Charm");
+            var proxy = accessory.AddComponent<ModularAvatarBoneProxy>();
+            proxy.target = bone.transform;
+            Service.Render(avatar,lens,clips);
+            void Check(Action edit,string what)
+            {
+                int count = Service.Bakes;
+                edit();
+                Assert.IsTrue(Service.Render(avatar,lens,clips)[0],what);
+                Assert.AreEqual(count+1,Service.Bakes,what);
+            }
+            Check(()=>skin.enabled=false,"clothes");
+            Check(()=>bone.transform.localPosition=Vector3.up,"bone");
+            Check(()=>proxy.attachmentMode=BoneProxyAttachmentMode.AsChildAtRoot,"MA");
+            Check(()=>skin.sharedMaterial.color=Color.white,"material");
+            Check(()=>{
+                var v = skin.sharedMesh.vertices;
+                v[0] += Vector3.right;
+                skin.sharedMesh.vertices=v;
+            },"mesh");
+        }
+
+        [Test]
+        public void PreserveIcon()
+        {
+            var clip = Pose(25);
+            var icon = Own(new Texture2D(8,8));
+            icon.SetPixels(Enumerable.Repeat(Color.black,64).ToArray());
+            icon.SetPixel(0,0,Color.magenta);
+            icon.Apply();
+            var library = root.AddComponent<AvatarPoseLibrary>();
+            library.data = new AvatarPoseData { name="Test", categories = { new PoseCategory {
+                name="Group", poses={ new PoseEntry { name="Sample", animationClip=clip,autoThumbnail=true,thumbnail=icon } } } } };
+            AnimationMode.StartAnimationMode();
+            try
+            {
+                var built = Build(false,clip);
+                Assert.AreEqual(icon.width,built.width);
+                CollectionAssert.AreEqual(icon.GetPixels32(),built.GetPixels32());
+                Assert.IsTrue(AnimationMode.InAnimationMode());
+            }
+            finally { AnimationMode.StopAnimationMode(); }
+        }
+
+
+        [Test]
+        public void TargetStatus()
+        {
+            var foreign = Pose(20);
+            var removed = Pose(30);
+            var moved = Pose(40);
+            var tag = Child("Removed");
+            tag.tag = "EditorOnly";
+            var proxy = Child("Moved").AddComponent<ModularAvatarBoneProxy>();
+            proxy.attachmentMode = BoneProxyAttachmentMode.AsChildAtRoot;
+            proxy.target = Child("Bone").transform;
+            Part(proxy.transform,Vector3.up,Vector3.one*.2f,Color.green);
+            void Bind(AnimationClip c,string path) => AnimationUtility.SetEditorCurve(c,
+                EditorCurveBinding.FloatCurve(path,typeof(Transform),"m_LocalPosition.x"),AnimationCurve.Constant(0,1,.1f));
+            Bind(foreign,"OtherAvatar");
+            Bind(removed,"Removed");
+            Bind(moved,"Moved");
+            var clips = new[]{foreign,removed,moved};
+            var frames = Service.RenderFrames(avatar,lens,clips);
+            Assert.IsTrue(frames.All(f=>f.Image));
+            Assert.IsNull(frames[0].Warning);
+            StringAssert.Contains("Removed",frames[1].Warning);
+            Assert.IsNull(frames[2].Warning);
+            int shots = Service.Shots;
+            Assert.AreEqual(frames[1].Warning,Service.RenderFrames(avatar,lens,clips)[1].Warning);
+            Assert.AreEqual(shots,Service.Shots);
+        }
+
+        [Test]
+        public void SingleHopSync()
+        {
+            var b = Patch("B",root.transform,Color.blue,.6f);
+            var c = Patch("C",root.transform,Color.green,.4f);
+            void Link(GameObject from, GameObject to)
+            {
+                var sync = to.AddComponent<ModularAvatarBlendshapeSync>();
+                var reference = new AvatarObjectReference();
+                reference.Set(from);
+                sync.Bindings.Add(new BlendshapeBinding {ReferenceMesh=reference,Blendshape="Smile",LocalBlendshape="Smile"});
+            }
+            Link(root.transform.Find("Face").gameObject,b.gameObject);
+            Link(b.gameObject,c.gameObject);
+            var links = new ShapeLinks();
+            links.Read(root);
+            root.transform.Find("Face").GetComponent<SkinnedMeshRenderer>().SetBlendShapeWeight(0,80);
+            typeof(ShapeLinks).GetMethod("Apply",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(links,null);
+            Assert.AreEqual(80,b.GetBlendShapeWeight(0));
+            Assert.Zero(c.GetBlendShapeWeight(0));
+        }
+
     }
 }

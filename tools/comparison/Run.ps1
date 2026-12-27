@@ -81,7 +81,7 @@ try {
         $run = ([xml](Get-Content "$p/tests.xml" -Raw)).'test-suite'
         Copy-Item "$p/tests.xml" "$p/tests-$mode.xml"
         Copy-Item "$p/tests.log" "$p/tests-$mode.log"
-        if ($run.result -ne 'Passed' -or [int]$run.passed -lt 53 -or [int]$run.skipped) { throw "Check tests-$mode.xml" }
+        if ($run.result -ne 'Passed' -or [int]$run.passed -lt 61 -or [int]$run.skipped) { throw "Check tests-$mode.xml" }
         Write-Output "$mode passed $($run.passed) tests"
         foreach ($wd in 'MatchAvatar','OverrideTrue','OverrideFalse') {
             $name = "$wd-$mode.txt"

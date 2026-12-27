@@ -25,20 +25,43 @@ namespace com.hhotatea.avatar_pose_library.editor
         public const int PageSize = 128;
         const long Budget = 128L * 1024 * 1024;
         static readonly LinkedList<Hash128> recent = new();
-        static readonly Dictionary<Hash128, (Texture2D image, LinkedListNode<Hash128> node, long bytes)> cache = new();
+        static readonly Dictionary<Hash128, (Frame frame, LinkedListNode<Hash128> node, long bytes)> cache = new();
         static readonly HashSet<Object> copies = new();
+        public readonly struct Frame
+        {
+            public readonly Texture2D Image;
+            public readonly string Warning;
+            public bool Failed => !Image;
+            public Frame(Texture2D image, string warning) { Image = image; Warning = warning; }
+        }
+
+        static GameObject owner;
+        static readonly Dictionary<string, Transform> originals = new();
+        static readonly Dictionary<string, Transform> relocated = new();
         static GameObject processing, template;
         static ShapeLinks links;
         static Scene scene;
         static Hash128 fingerprint;
         static double lastUse;
-        static bool busy, cancelled;
+        static bool busy, cancelled, clearRequested;
         public static bool PossiblyStale { get; private set; }
         public static int Bakes { get; private set; }
         public static int Shots { get; private set; }
         public static double BakeMs { get; private set; }
         public static double CaptureMs { get; private set; }
         public static long Bytes { get; private set; }
+
+        static readonly Dictionary<AnimationClip, (int dirty, Hash128 hash)> clipHashes = new();
+
+        static Hash128 ClipHash(AnimationClip clip)
+        {
+            int dirty = EditorUtility.GetDirtyCount(clip);
+            if (clipHashes.TryGetValue(clip, out var entry) && entry.dirty == dirty) return entry.hash;
+            if (clipHashes.Count >= 1024) clipHashes.Clear();
+            var hash = Hash128.Compute(EditorJsonUtility.ToJson(clip));
+            clipHashes[clip] = (dirty, hash);
+            return hash;
+        }
 
         static PreviewService()
         {
@@ -47,12 +70,18 @@ namespace com.hhotatea.avatar_pose_library.editor
             EditorApplication.playModeStateChanged += _ => Clear();
             EditorSceneManager.activeSceneChangedInEditMode += (_, _) => Clear();
             EditorSceneManager.sceneClosing += (s, _) => { if (s != scene) Clear(); };
-            Undo.undoRedoPerformed += Changed;
-            EditorApplication.projectChanged += Changed;
+            AnimationUtility.onCurveWasModified += (clip, _, _) => { if (clip) clipHashes.Remove(clip); };
+            Undo.undoRedoPerformed += () => { clipHashes.Clear(); Changed(); };
+            EditorApplication.projectChanged += () => { clipHashes.Clear(); Changed(); };
             ObjectChangeEvents.changesPublished += OnChanges;
-            EditorApplication.update += () => {
-                if (!busy && scene.IsValid() && EditorApplication.timeSinceStartup - lastUse > 60) ReleaseScene();
-            };
+            EditorApplication.update += Maintain;
+        }
+
+        static void Maintain()
+        {
+            if (busy) return;
+            if (!owner && (cache.Count > 0 || template)) Reset();
+            else if (scene.IsValid() && EditorApplication.timeSinceStartup - lastUse > 60) ReleaseScene();
         }
 
         static void OnChanges(ref ObjectChangeEventStream events)
@@ -95,6 +124,20 @@ namespace com.hhotatea.avatar_pose_library.editor
                     if (prop.propertyType != SerializedPropertyType.ObjectReference) continue;
                     var obj = prop.objectReferenceValue;
                     if (!obj || obj is GameObject || obj is Component || !assets.Add(obj)) continue;
+                    if (obj is Material material) text.Append(material.ComputeCRC());
+                    if (obj is Mesh mesh && mesh.isReadable)
+                    {
+                        using var data = Mesh.AcquireReadOnlyMeshData(mesh);
+                        var indices = new Hash128();
+                        indices.Append(data[0].GetIndexData<byte>());
+                        text.Append(indices);
+                        for (int k=0; k<data[0].vertexBufferCount; k++)
+                        {
+                            var hash = new Hash128();
+                            hash.Append(data[0].GetVertexData<byte>(k));
+                            text.Append(hash);
+                        }
+                    }
                     string path = AssetDatabase.GetAssetPath(obj);
                     text.Append(obj.GetInstanceID()).Append(EditorUtility.GetDirtyCount(obj));
                     if (!string.IsNullOrEmpty(path) && dependencies.Add(path))
@@ -110,6 +153,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             foreach (var asset in copies)
                 if (asset && !EditorUtility.IsPersistent(asset)) Object.DestroyImmediate(asset);
             copies.Clear();
+            originals.Clear();
+            relocated.Clear();
             scene = default;
             template = processing = null;
             links = null;
@@ -118,8 +163,9 @@ namespace com.hhotatea.avatar_pose_library.editor
         static void Reset()
         {
             ReleaseScene();
-            foreach (var entry in cache.Values) if (entry.image) Object.DestroyImmediate(entry.image);
+            foreach (var entry in cache.Values) if (entry.frame.Image) Object.DestroyImmediate(entry.frame.Image);
             cache.Clear();
+            clipHashes.Clear();
             Bytes = 0;
             recent.Clear();
             PossiblyStale = false;
@@ -127,7 +173,7 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         public static void Clear()
         {
-            if (busy) cancelled = true;
+            if (busy) clearRequested = cancelled = true;
             else Reset();
         }
 
@@ -143,6 +189,13 @@ namespace com.hhotatea.avatar_pose_library.editor
                     if (component) Object.DestroyImmediate(component);
             template = Object.Instantiate(root, root.transform.parent);
             template.SetActive(false);
+            // MA can rename objects with characters which cannot be resolved by Transform.Find.
+            Transform Match(Transform t) => t == root.transform ? template.transform :
+                Match(t.parent).GetChild(t.GetSiblingIndex());
+            foreach (var pair in originals)
+                if (pair.Value && pair.Value.IsChildOf(root.transform))
+                    relocated[pair.Key] = Match(pair.Value);
+            originals.Clear();
             links = links.Copy(root.transform, template.transform);
             var assets = new Dictionary<Object, Object>();
             T Copy<T>(T source) where T : Object
@@ -172,6 +225,15 @@ namespace com.hhotatea.avatar_pose_library.editor
             processing = Object.Instantiate(source, host.transform, true);
             foreach (var apl in processing.GetComponentsInChildren<AvatarPoseLibrary>(true))
                 Object.DestroyImmediate(apl);
+            processing.SetActive(true);
+            string Path(Transform t) => AnimationUtility.CalculateTransformPath(t, processing.transform);
+            foreach (var t in processing.GetComponentsInChildren<Transform>(true)) originals[Path(t)] = t;
+            foreach (var merge in processing.GetComponentsInChildren<nadena.dev.modular_avatar.core.ModularAvatarMergeArmature>())
+            {
+                var map = merge.GetBonesMapping();
+                if (map == null) continue;
+                foreach (var (target, sourceBone) in map) originals[Path(sourceBone)] = target;
+            }
             links = new ShapeLinks();
             links.Read(processing);
             try
@@ -189,29 +251,39 @@ namespace com.hhotatea.avatar_pose_library.editor
             Bakes++;
         }
 
-        static void Validate(AnimationClip clip)
+        static bool Has(Transform t, EditorCurveBinding b)
         {
+            if (!t || (b.type != typeof(GameObject) && !t.GetComponent(b.type))) return false;
+            if (!b.propertyName.StartsWith("blendShape.", StringComparison.Ordinal)) return true;
+            var skin = t.GetComponent<SkinnedMeshRenderer>();
+            return skin && skin.sharedMesh && skin.sharedMesh.GetBlendShapeIndex(b.propertyName.Substring(11)) >= 0;
+        }
+
+        static string Validate(AnimationClip clip)
+        {
+            var lost = new HashSet<string>();
             foreach (var b in AnimationUtility.GetCurveBindings(clip).Concat(AnimationUtility.GetObjectReferenceCurveBindings(clip)))
             {
-                var t = b.path.Length == 0 ? template.transform : template.transform.Find(b.path);
-                bool valid = t && (b.type == typeof(GameObject) || t.GetComponent(b.type));
-                if (valid && b.propertyName.StartsWith("blendShape.", StringComparison.Ordinal))
-                {
-                    var skin = t.GetComponent<SkinnedMeshRenderer>();
-                    valid = skin && skin.sharedMesh && skin.sharedMesh.GetBlendShapeIndex(b.propertyName.Substring(11)) >= 0;
-                }
-                if (!valid) throw new InvalidOperationException($"缺少动画目标 {b.path} / {b.propertyName}，请检查合并和裁剪插件。");
+                if (!Has(b.path.Length == 0 ? owner.transform : owner.transform.Find(b.path), b)) continue;
+                if (relocated.TryGetValue(b.path, out var moved) && Has(moved, b)) continue;
+                if (!Has(b.path.Length == 0 ? template.transform : template.transform.Find(b.path), b))
+                    lost.Add($"{b.path} / {b.propertyName}");
             }
+            return lost.Count == 0 ? null : "可能与构建不同，处理后缺少 " + string.Join(", ", lost);
         }
 
         public static Texture2D[] Render(VRCAvatarDescriptor avatar, CameraSettings camera,
+            IReadOnlyList<AnimationClip> clips, Func<int, bool> cancel = null, bool refresh = false)
+            => RenderFrames(avatar, camera, clips, cancel, refresh).Select(f => f.Image).ToArray();
+
+        public static Frame[] RenderFrames(VRCAvatarDescriptor avatar, CameraSettings camera,
             IReadOnlyList<AnimationClip> clips, Func<int, bool> cancel = null, bool refresh = false)
         {
             if (busy || AnimationMode.InAnimationMode() || EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("请先结束当前预览、动画录制或播放模式。");
             if (clips.Count > PageSize) throw new ArgumentException($"一次最多请求 {PageSize} 张，请分批预览。");
             busy = true;
-            cancelled = false;
+            clearRequested = cancelled = false;
             BakeMs = CaptureMs = 0;
             ThumbnailGenerator generator = null;
             try
@@ -219,52 +291,64 @@ namespace com.hhotatea.avatar_pose_library.editor
                 var next = Fingerprint(avatar.gameObject);
                 if (refresh || next != fingerprint) Reset();
                 fingerprint = next;
-                var output = new Texture2D[clips.Count];
+                owner = avatar.gameObject;
+                var output = new Frame[clips.Count];
                 string lens = JsonUtility.ToJson(camera);
                 var pin = new HashSet<Hash128>();
                 for (int i = 0; i < clips.Count; i++)
                 {
                     if (cancelled || cancel?.Invoke(i) == true) throw new OperationCanceledException();
-                    var clip = clips[i];
-                    var key = Hash128.Compute(clip.GetInstanceID() + lens + EditorJsonUtility.ToJson(clip));
-                    pin.Add(key);
-                    if (cache.TryGetValue(key, out var entry))
+                    try
                     {
-                        recent.Remove(entry.node);
-                        recent.AddFirst(entry.node);
-                        output[i] = entry.image;
-                        continue;
-                    }
-                    if (!template)
-                    {
-                        Bake(avatar.gameObject);
-                        fingerprint = Fingerprint(avatar.gameObject);
-                    }
-                    Validate(clip);
-                    var timer = Stopwatch.StartNew();
-                    generator ??= new ThumbnailGenerator(template, Size, links);
-                    var image = generator.Capture(clip, camera);
-                    image.hideFlags = HideFlags.HideAndDontSave;
-                    long bytes = Math.Max(Size * Size * 4L, UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(image));
-                    while (Bytes + bytes > Budget)
-                    {
-                        var tail = recent.Last;
-                        while (tail != null && pin.Contains(tail.Value)) tail = tail.Previous;
-                        if (tail == null)
+                        var clip = clips[i];
+                        if (!clip) throw new ArgumentException("缺少动画");
+                        var key = Hash128.Compute(clip.GetInstanceID() + lens + ClipHash(clip));
+                        pin.Add(key);
+                        if (cache.TryGetValue(key, out var entry))
                         {
-                            Object.DestroyImmediate(image);
-                            throw new InvalidOperationException("预览纹理超过 128 MiB，请减少单次请求数。");
+                            recent.Remove(entry.node);
+                            recent.AddFirst(entry.node);
+                            output[i] = entry.frame;
+                            continue;
                         }
-                        Bytes -= cache[tail.Value].bytes;
-                        Object.DestroyImmediate(cache[tail.Value].image);
-                        cache.Remove(tail.Value);
-                        recent.Remove(tail);
+                        if (!template)
+                        {
+                            Bake(avatar.gameObject);
+                            fingerprint = Fingerprint(avatar.gameObject);
+                        }
+                        var warning = Validate(clip);
+                        var timer = Stopwatch.StartNew();
+                        generator ??= new ThumbnailGenerator(template, Size, links);
+                        var image = generator.Capture(clip, camera);
+                        image.hideFlags = HideFlags.HideAndDontSave;
+                        long bytes = Math.Max(Size * Size * 4L, UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(image));
+                        while (Bytes + bytes > Budget)
+                        {
+                            var tail = recent.Last;
+                            while (tail != null && pin.Contains(tail.Value)) tail = tail.Previous;
+                            if (tail == null)
+                            {
+                                Object.DestroyImmediate(image);
+                                throw new InvalidOperationException("预览纹理超过 128 MiB，请减少单次请求数。");
+                            }
+                            Bytes -= cache[tail.Value].bytes;
+                            Object.DestroyImmediate(cache[tail.Value].frame.Image);
+                            cache.Remove(tail.Value);
+                            recent.Remove(tail);
+                        }
+                        output[i] = new Frame(image, warning);
+                        cache.Add(key, (output[i], recent.AddFirst(key), bytes));
+                        Bytes += bytes;
+                        Shots++;
+                        CaptureMs += timer.Elapsed.TotalMilliseconds;
                     }
-                    cache.Add(key, (image, recent.AddFirst(key), bytes));
-                    Bytes += bytes;
-                    output[i] = image;
-                    Shots++;
-                    CaptureMs += timer.Elapsed.TotalMilliseconds;
+                    catch (Exception error) when (!(error is OperationCanceledException))
+                    {
+                        generator?.Dispose();
+                        generator = null;
+                        ReleaseScene();
+                        output[i] = new Frame(null, error.Message);
+                    }
                 }
                 PossiblyStale = false;
                 return output;
@@ -277,7 +361,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                 {
                     busy = false;
                     lastUse = EditorApplication.timeSinceStartup;
-                    if (cancelled) Reset();
+                    if (clearRequested) Reset();
+                    else if (cancelled) ReleaseScene();
                 }
             }
         }

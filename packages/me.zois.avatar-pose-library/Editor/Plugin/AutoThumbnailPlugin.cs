@@ -26,6 +26,12 @@ namespace com.hhotatea.avatar_pose_library.editor
                         var data = setting.data;
                         if (data != null)
                         {
+                            if (UnityEditor.AnimationMode.InAnimationMode())
+                            {
+                                UnityEngine.Debug.LogWarning("APL: AnimationMode 已开启，保留原图标。");
+                                Object.DestroyImmediate(setting);
+                                continue;
+                            }
                             var cameraSettings = DynamicVariables.GetCameraSettings(data);
                             using (var capture = new ThumbnailGenerator(ctx.AvatarRootObject, links: ctx.GetState<ShapeLinks>()))
                             {
@@ -48,7 +54,16 @@ namespace com.hhotatea.avatar_pose_library.editor
                                             var control = SearchMenu(ctx.AvatarDescriptor.expressionsMenu, pose);
                                             if (control != null)
                                             {
-                                                control.icon = capture.Capture(pose.animationClip, cameraSettings);
+                                                try
+                                                {
+                                                    var icon = capture.Capture(pose.animationClip, cameraSettings);
+                                                    if (!icon) throw new InvalidOperationException("未生成缩略图");
+                                                    control.icon = icon;
+                                                }
+                                                catch (Exception error)
+                                                {
+                                                    UnityEngine.Debug.LogWarning($"APL: {pose.name} 保留原图标。{error.Message}");
+                                                }
                                             }
                                         }
                                     }
