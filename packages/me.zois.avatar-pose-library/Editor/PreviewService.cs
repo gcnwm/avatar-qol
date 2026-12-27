@@ -216,6 +216,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             return true;
         }
 
+        static Action<GameObject> prepare = Bake;
+
         static void Bake(GameObject source)
         {
             var watch = Stopwatch.StartNew();
@@ -298,6 +300,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 for (int i = 0; i < clips.Count; i++)
                 {
                     if (cancelled || cancel?.Invoke(i) == true) throw new OperationCanceledException();
+                    bool preparing = false;
                     try
                     {
                         var clip = clips[i];
@@ -313,8 +316,10 @@ namespace com.hhotatea.avatar_pose_library.editor
                         }
                         if (!template)
                         {
-                            Bake(avatar.gameObject);
+                            preparing = true;
+                            prepare(avatar.gameObject);
                             fingerprint = Fingerprint(avatar.gameObject);
+                            preparing = false;
                         }
                         var warning = Validate(clip);
                         var timer = Stopwatch.StartNew();
@@ -346,7 +351,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                     {
                         generator?.Dispose();
                         generator = null;
-                        ReleaseScene();
+                        if (preparing) throw;
                         output[i] = new Frame(null, error.Message);
                     }
                 }

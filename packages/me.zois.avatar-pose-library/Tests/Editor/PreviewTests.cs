@@ -585,5 +585,31 @@ namespace Gcnwm.Tests
             Assert.Zero(c.GetBlendShapeWeight(0));
         }
 
+
+        [Test]
+        public void FailedPreparationStopsBatch()
+        {
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            var field = typeof(Service).GetField("prepare",flags);
+            var original = field.GetValue(null);
+            var first = Pose(5);
+            var image = Service.Render(avatar,lens,new[]{first})[0];
+            typeof(Service).GetMethod("ReleaseScene",flags).Invoke(null,null);
+            int attempts = 0;
+            try
+            {
+                field.SetValue(null,(Action<GameObject>)(_ => { attempts++; throw new InvalidOperationException("prepare"); }));
+                Assert.Throws<InvalidOperationException>(()=>Service.RenderFrames(avatar,lens,Enumerable.Range(1,85).Select(Pose).ToArray()));
+                Assert.AreEqual(1,attempts);
+                Assert.AreSame(image,Service.Render(avatar,lens,new[]{first})[0]);
+            }
+            finally { field.SetValue(null,original); }
+            Service.Render(avatar,lens,new[]{Pose(11)});
+            int count = Service.Bakes;
+            var frames = Service.RenderFrames(avatar,lens,new[]{null,Pose(12)});
+            Assert.IsTrue(frames[0].Failed && frames[1].Image);
+            Assert.AreEqual(count,Service.Bakes);
+        }
+
     }
 }
