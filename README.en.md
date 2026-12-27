@@ -17,3 +17,11 @@ Save as library stores references to project assets. Apply library compares grou
 Close Unity. Use PowerShell 7 in the source repository and follow the commands in README.md. Run tools/migration/Check.ps1 and resolve duplicate scripts and dependencies first. Run Snapshot.ps1 with the project path and keep the backup ID. Register the local package with vrc-get and verify the removal list for official 1.2.44 and Folder Import 1.1.0 before confirming. Never install both component scripts together.
 
 If old paths appear in compiler errors, let import finish and restart Unity. To roll back, close Unity and run Snapshot.ps1 with -Project and -Restore using the backup ID. Preview with -WhatIf first. Confirm only after reviewing the files. Restoring replaces Assets, Packages and ProjectSettings after another backup. Reinstalling old packages alone leaves edits intact and saving in the old version loses library matching IDs.
+
+## Compatibility
+
+With Unity 2022.3.22f1, synthetic avatars produced matching previews and same-size build icons with AAO 1.9.26, lilToon 2.4.1, Floor Adjuster 1.1.2 and NDMF Mesh Simplifier 0.3.0 in separate tests. Capture precedes mesh simplification. A lilycalInventory 1.5.2 Prop also matched alone and with AAO, lilToon and Floor Adjuster.
+
+In Av3Emulator 3.5.2, enabling GoGo Loco 1.8.6 and APL together left APL controlling the arms and locomotion locked. Turning both off restored tracking and movement. Turn off the current pose before switching systems. VRCFury features remain unverified.
+
+Generating 10, 85, 500 and 1,000 previews on the synthetic avatar took about 0.43, 0.83, 2.74 and 5.06 seconds on the baseline, or 0.80, 1.14, 3.14 and 5.54 seconds with AAO installed. After an interrupted preview, cleanup checks both the recorded directory name and asset GUID.

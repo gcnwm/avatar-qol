@@ -270,6 +270,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                     using var scope = new OverrideTemporaryDirectoryScope(directory);
                     var context = AvatarProcessor.ProcessAvatar(processing, AmbientPlatform.CurrentPlatform);
                     if (!context.Successful || !template) throw new InvalidOperationException(AplText.Get("PreviewService1"));
+                    BakeMs = watch.Elapsed.TotalMilliseconds;
+                    Bakes++;
                 }
                 if (!external)
                 {
@@ -338,8 +340,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 if (processing) Object.DestroyImmediate(processing);
                 processing = null;
             }
-            BakeMs = watch.Elapsed.TotalMilliseconds;
-            Bakes++;
+
         }
 
         static bool Has(Transform t, EditorCurveBinding b)
