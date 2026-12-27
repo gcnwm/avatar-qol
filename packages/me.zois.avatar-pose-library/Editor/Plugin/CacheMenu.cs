@@ -111,8 +111,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             }
             catch (Exception exception)
             {
-                AplLog.Warn(
-                    AplText.Get("CacheMenu14", exception.ToString()));
+                AplLog.WarnException(AplText.Get("CacheMenu14", ""), exception);
                 return -1;
             }
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using NUnit.Framework;
@@ -69,6 +70,13 @@ namespace Gcnwm.Tests
                     AplLog.Begin(lib);
                     AplLog.Failure(ex,lib);
                     Assert.AreEqual(2,count);
+                    AplLog.WarnException("icon",ex,lib);
+                    var recent=AplLog.Recent().ToArray();
+                    StringAssert.Contains("[Warning] icon",recent.Last());
+                    StringAssert.Contains(ex.ToString(),recent.Last());
+                    StringAssert.Contains("[Error]",recent[recent.Length-2]);
+                    AplLog.WarnException("skip",new OperationCanceledException(),lib);
+                    CollectionAssert.AreEqual(recent,AplLog.Recent());
                 }
             }
             finally {Debug.unityLogger.logHandler=handler;Object.DestroyImmediate(go);}

@@ -20,7 +20,34 @@ namespace com.hhotatea.avatar_pose_library.editor
     {
         internal const string Preference = "me.zois.apl.verbose";
         const string Prefix = "[APL] ";
-        static readonly Queue<string> errors = new();
+        const string History = "me.zois.apl.recent.";
+        const int Limit = 50;
+
+        static void Remember(LogType level, string text)
+        {
+            int next = SessionState.GetInt(History, 0);
+            SessionState.SetString(History + next, Prefix + "[" + level + "] " + text + "\n" +
+                StackTraceUtility.ExtractStackTrace());
+            SessionState.SetInt(History, (next + 1) % Limit);
+        }
+
+        internal static IEnumerable<string> Recent()
+        {
+            int next = SessionState.GetInt(History, 0);
+            for (int i = 0; i < Limit; i++)
+            {
+                string entry = SessionState.GetString(History + ((next + i) % Limit), "");
+                if (entry.Length > 0) yield return entry;
+            }
+        }
+
+        internal static void WarnException(string text, Exception error, Object context = null)
+        {
+            if (error is OperationCanceledException) return;
+            string detail = text + "\n" + error;
+            Remember(LogType.Warning, detail);
+            Warn(detail, context);
+        }
         static readonly Dictionary<int,string> last = new();
         static Object current;
         internal static bool Verbose
@@ -58,8 +85,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (last.TryGetValue(id, out var prior) && prior == text) return;
             if (last.Count >= 128) last.Clear();
             last[id] = text;
-            if (errors.Count == 50) errors.Dequeue();
-            errors.Enqueue(Prefix + text + "\n" + StackTraceUtility.ExtractStackTrace());
+            Remember(LogType.Error, text);
             Debug.LogError(Prefix + text, context);
         }
 
@@ -124,7 +150,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 }
             }
             catch (Exception ex) { Failure(ex,lib); }
-            foreach (var entry in errors) b.AppendLine(entry);
+            foreach (var entry in Recent()) b.AppendLine(entry);
             return Shorten(b.ToString(), Directory.GetParent(Application.dataPath).FullName,
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         }

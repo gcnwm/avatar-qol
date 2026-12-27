@@ -66,7 +66,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                                                 }
                                                 catch (Exception error)
                                                 {
-                                                    if (!(error is OperationCanceledException)) AplLog.Warn(AplText.Get("AutoThumbnailPlugin4", pose.name, error.ToString()));
+                                                    AplLog.WarnException(AplText.Get("AutoThumbnailPlugin4", pose.name, ""), error, setting);
                                                 }
                                             }
                                         }

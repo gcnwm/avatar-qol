@@ -31,6 +31,6 @@ Known limitations include unverified audible playback, playback rate, VRCFury fe
 
 Search for `[APL]` in **Window → General → Console** in Unity. Errors and warnings appear by default. For timing and cache details, enable **Verbose logging** under **Advanced** in the APL Next Inspector and reproduce the issue. This preference stays on your machine.
 
-**Advanced → Copy diagnostics** copies plain text to the clipboard. It includes versions, platform, component settings, animation references, parameters, check results and up to 50 recent APL errors with stack traces from the current scripting domain. It does not save a file, connect to a network or send a report.
+**Advanced → Copy diagnostics** copies plain text to the clipboard. It includes versions, platform, component settings, animation references, parameters, check results and up to 50 recent APL errors and exception warnings with severity and stack traces. This history survives recompilation and Play Mode changes until you close the editor. It does not save a file, connect to a network or send a report.
 
 **Review before sharing.** Avatar, hierarchy, pose, group, animation and file names and project-relative paths remain intact. Only the project and user directory prefixes are shortened to `<Project>` and `%USERPROFILE%`. Other paths and error text may contain private information. You choose who receives it.
