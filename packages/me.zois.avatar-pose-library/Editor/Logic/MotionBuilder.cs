@@ -367,8 +367,8 @@ namespace com.hhotatea.avatar_pose_library.logic
 
         static void LogSkippedBinding(string clipName, EditorCurveBinding binding, string reason)
         {
-            Debug.LogWarning(AplText.Get("MotionBuilder1") +
-                $"'{clipName}:{binding.path}:{binding.type?.FullName ?? "<missing>"}:{binding.propertyName}'. {reason}");
+            Debug.LogWarning(AplText.Get("MotionBuilder1",
+                $"'{clipName}:{binding.path}:{binding.type?.FullName ?? "<missing>"}:{binding.propertyName}'",reason));
         }
 
         static bool TryGetDefaultValue(

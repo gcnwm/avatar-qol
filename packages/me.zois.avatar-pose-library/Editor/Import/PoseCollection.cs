@@ -119,7 +119,7 @@ namespace Gcnwm.AplFolderImport
                     && !(typeof(PoseEntry).GetField(k.Split('/')[1]).GetValue(p) as UnityEngine.Object)));
                 EditorGUILayout.LabelField(group.name,AplText.Get("PoseCollection7", group.poses.Count, missing));
             }
-            EditorGUILayout.HelpBox(AplText.Get("PoseCollection8"),MessageType.Info);
+            EditorGUILayout.HelpBox(AplText.Get("PoseCollection8",AplText.Get("CollectionPanel3")),MessageType.Info);
         }
     }
 }

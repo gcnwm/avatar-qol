@@ -67,7 +67,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         if(path=="") return;
                         collection=PoseCollection.Save(Library,path,included,options);
                         EditorGUIUtility.PingObject(collection);
-                        panel=0;notice=AplText.Get("CollectionPanel12")+included.Count+AplText.Get("CollectionPanel13");
+                        panel=0;notice=AplText.Get("CollectionPanel12",included.Count);
                     });
                 return true;
             }
@@ -89,7 +89,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             changesScroll=EditorGUILayout.BeginScrollView(changesScroll,GUILayout.MaxHeight(450));
             foreach(var row in comparison.groups)
             {
-                row.include=EditorGUILayout.ToggleLeft(row.incoming.name+"  ·  "+row.items.Count+AplText.Get("Items"),row.include,EditorStyles.boldLabel);
+                row.include=EditorGUILayout.ToggleLeft(AplText.Get("CollectionPanel8",row.incoming.name,row.items.Count),row.include,EditorStyles.boldLabel);
                 if(row.conflict) EditorGUILayout.HelpBox(AplText.Get("CollectionPanel23"),MessageType.Warning);
                 if(!row.include)continue;
                 if(mode==CollectionPlan.Method.Replace)
@@ -101,10 +101,10 @@ namespace com.hhotatea.avatar_pose_library.editor
                 if(row.local!=null && mode==CollectionPlan.Method.Merge)
                 {
                     if(row.local.name!=row.incoming.name || row.local.thumbnail!=row.incoming.thumbnail || collection.options.Contains("target"))
-                        row.metadata=EditorGUILayout.ToggleLeft(AplText.Get("CollectionPanel26", row.local.name),row.metadata);
-                    row.order=EditorGUILayout.ToggleLeft(AplText.Get("CollectionPanel27"),row.order);
+                        row.metadata=EditorGUILayout.ToggleLeft(AplText.Get("CollectionPanel26", row.local.name),row.metadata,new GUIStyle(EditorStyles.label){wordWrap=true});
+                    row.order=EditorGUILayout.ToggleLeft(AplText.Get("CollectionPanel27"),row.order,new GUIStyle(EditorStyles.label){wordWrap=true});
                     foreach(var extra in row.local.poses.Except(row.items.Select(i=>i.local)))
-                        GUILayout.Label(AplText.Get("CollectionPanel28")+Name(extra));
+                        GUILayout.Label(AplText.Get("CollectionPanel28",Name(extra)));
                 }
                 int same=0;
                 foreach(var item in row.items)
@@ -113,9 +113,9 @@ namespace com.hhotatea.avatar_pose_library.editor
                     item.take=EditorGUILayout.ToggleLeft(item.Title+"  ·  "+(string.IsNullOrEmpty(item.difference)?AplText.Get("CollectionPanel29"):item.difference),item.take,new GUIStyle(EditorStyles.label){wordWrap=true});
                     if(!string.IsNullOrEmpty(item.warning))
                     {
-                        EditorGUILayout.HelpBox(item.warning+AplText.Get("CollectionPanel30"),MessageType.Warning);
-                        if(item.warning.Contains(AplText.Get("CollectionPanel31")))
-                            item.allowMissingPath=EditorGUILayout.ToggleLeft(AplText.Get("CollectionPanel32"),item.allowMissingPath);
+                        EditorGUILayout.HelpBox(AplText.Get("CollectionPanel30",item.warning),MessageType.Warning);
+                        if(item.missingPath)
+                            item.allowMissingPath=EditorGUILayout.ToggleLeft(AplText.Get("CollectionPanel32"),item.allowMissingPath,new GUIStyle(EditorStyles.label){wordWrap=true});
                         foreach(string key in new[]{"animationClip","beforeAnimationClip","afterAnimationClip","audioClip","thumbnail","target"})
                         {
                             var f=typeof(PoseEntry).GetField(key);
@@ -128,7 +128,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 }
                 if(same>0) GUILayout.Label(AplText.Get("CollectionPanel33", same));
                 if(mode==CollectionPlan.Method.Replace && row.local!=null)
-                    EditorGUILayout.HelpBox(AplText.Get("CollectionPanel34")+row.Removed.Count()+AplText.Get("CollectionPanel35")+string.Join("、",row.Removed.Select(Name)),MessageType.Warning);
+                    EditorGUILayout.HelpBox(AplText.Get("CollectionPanel34",row.Removed.Count(),string.Join("、",row.Removed.Select(Name))),MessageType.Warning);
             }
             EditorGUILayout.EndScrollView();
             Choices(collection.options,comparison.settings);

@@ -205,14 +205,14 @@ namespace com.hhotatea.avatar_pose_library.editor
             Reindex();
         }
         internal void ShowDifferences() => differences=pending.Entries.Select(p=>"＋  "+Name(p))
-            .Concat(pending.missing.Select(p=>Strings.Keep+Name(p))).ToArray();
+            .Concat(pending.missing.Select(p=>AplText.Get("Keep",Name(p)))).ToArray();
 
         internal void Confirm()
         {
             missing.RemoveWhere(p=>pending.destination.poses.Contains(p));
             missing.UnionWith(pending.missing);
             pending.Apply(Library);
-            notice=pending.Summary+Strings.Kept+pending.missing.Count+Strings.Items;
+            notice=AplText.Get("Kept",pending.Summary,pending.missing.Count);
             pending=null;
             Reindex();
         }
@@ -366,10 +366,10 @@ namespace com.hhotatea.avatar_pose_library.editor
                     if(p==null)
                     {
                         EditorGUI.DrawRect(rect,new Color(.5f,.5f,.5f,.23f));
-                        if(GUI.Button(new Rect(0,rect.y,rect.width-103,27),
+                        if(GUI.Button(new Rect(0,rect.y,rect.width-121,27),
                             new GUIContent((collapsed.Contains(g)?"＋  ":"－  ")+g.name+"  ·  "+g.poses.Count,g.name),new GUIStyle(EditorStyles.boldLabel){alignment=TextAnchor.MiddleLeft}))
                             Later(()=>{if(!collapsed.Remove(g))collapsed.Add(g);Reindex();});
-                        if(GUI.Button(new Rect(width-102,rect.y,50,27),Strings.Group,EditorStyles.miniButton))
+                        if(GUI.Button(new Rect(width-120,rect.y,68,27),Strings.Group,EditorStyles.miniButton))
                             {current=g;groupOptions=true;Repaint();}
                         if(GUI.Button(new Rect(width-51,rect.y,51,27),Strings.Sync,EditorStyles.miniButton))
                             Later(()=>Folder(g));
@@ -473,6 +473,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 Fields(lib,"thumbnail","target","settings","parameterOverride","writeDefaultType");
                 EditorGUI.BeginChangeCheck();
                 Fields(lib,Toggles);
+                EditorGUILayout.HelpBox(AplText.Get("DeepHint"),MessageType.None);
                 sync=EditorGUI.EndChangeCheck();
                 Fields(lib,"enableAutoResetAnim","suppressAdditiveAnimator","debugForceBuildError");
                 AdvancedOptions(lib);
@@ -553,7 +554,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             foreach(string field in new[]{"loop","autoThumbnail","head","arm","foot","finger","locomotion","fx"})
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(Labels[field],GUILayout.Width(93));
+                GUILayout.Label(Labels[field],EditorStyles.wordWrappedLabel,GUILayout.Width(102));
                 foreach(bool value in new[]{true,false})
                     if(GUILayout.Button(value?Strings.EnableAll:Strings.DisableAll))
                         Later(()=>ChangeSelection((p,i)=>{
@@ -567,13 +568,17 @@ namespace com.hhotatea.avatar_pose_library.editor
         public override void OnInspectorGUI()
         {
             float old=EditorGUIUtility.labelWidth;
-            try { EditorGUIUtility.labelWidth=139; Draw(); }
+            try { EditorGUIUtility.labelWidth=146; Draw(); }
             finally { EditorGUIUtility.labelWidth=old; }
         }
         void Draw()
         {
+            DrawContent();
             var choice=PickLanguage(AplText.Choice,false);
             if(choice!=AplText.Choice){AplText.Choice=choice;issues=null;notice="";Repaint();}
+        }
+        void DrawContent()
+        {
             if(!Library.isInitialized || Data==null)
             {
                 EditorGUILayout.HelpBox(Strings.Welcome,MessageType.Info);
@@ -590,9 +595,10 @@ namespace com.hhotatea.avatar_pose_library.editor
             }
             GUILayout.BeginHorizontal();
             GUILayout.Label(Strings.Title(Data.categories.Count),EditorStyles.boldLabel);
+            if(GUILayout.Button(AplText.Get("Check"),EditorStyles.miniButton,GUILayout.Width(57)))issues=BuildChecks.Scan(Library);
             advanced=GUILayout.Toggle(advanced,Strings.Advanced,EditorStyles.miniButton,GUILayout.Width(80));
             GUILayout.EndHorizontal();
-            if(GUILayout.Button(AplText.Get("Check")))issues=BuildChecks.Scan(Library);
+
             Diagnostics();
             if(CollectionPanel()) return;
             Settings();
@@ -600,15 +606,15 @@ namespace com.hhotatea.avatar_pose_library.editor
             GUI.Box(drop,GUIContent.none,EditorStyles.helpBox);
             GUI.Label(drop,Strings.Drop,new GUIStyle(EditorStyles.boldLabel){alignment=TextAnchor.MiddleCenter});
             Drop(drop,null);
+            split=GUILayout.Toggle(split,Strings.Split);
             GUILayout.BeginHorizontal();
-            split=GUILayout.Toggle(split,Strings.Split,GUILayout.Width(96));
             if(GUILayout.Button(Strings.Pick)) Later(()=>Folder(null));
             if(GUILayout.Button(Strings.CreateGroup)) Later(()=>Edit(()=>Data.categories.Add(new PoseCategory{name=Strings.NewGroup})));
             GUILayout.EndHorizontal();
             if(notice!="") EditorGUILayout.HelpBox(notice,MessageType.None);
             if(pending!=null)
             {
-                EditorGUILayout.LabelField(Strings.SyncTitle+pending.destination.name,EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(AplText.Get("SyncTitle",pending.destination.name),EditorStyles.boldLabel);
                 EditorGUILayout.HelpBox(Strings.Changes(pending.Added,pending.missing.Count),MessageType.Info);
                 diffScroll=EditorGUILayout.BeginScrollView(diffScroll,GUILayout.Height(90));
                 foreach(string line in differences) GUILayout.Label(line);
@@ -621,8 +627,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             }
             if(Data.categories.Count==0) return;
             GUILayout.Space(4);
-            GUILayout.BeginHorizontal();
             if(GUILayout.Button(Strings.Generate)) Later(()=>Generate(selected.Count>0?selected:rows.Select(r=>r.pose)));
+            GUILayout.BeginHorizontal();
             if(GUILayout.Button(Strings.Refresh)) Later(()=>Generate(rows.Select(r=>r.pose),true));
             if(GUILayout.Button(Strings.Clear)) { PreviewService.Clear(); images.Clear();deferred.Clear();notice=""; }
             GUILayout.EndHorizontal();

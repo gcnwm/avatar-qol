@@ -279,7 +279,7 @@ namespace Gcnwm.Tests
                         void Shot(string key,int h=690)=>win.Save(code+"-"+label+"-"+key,w,h+90);
                         lib.data.categories.Clear();
                         ui.selected.Clear();ui.scroll=Vector2.zero;ui.query="";ui.notice="";ui.grid=false;ui.batch=false;
-                        ui.images.Clear();ui.pending=null;ui.Reindex();
+                        ui.images.Clear();ui.pending=null;ui.prefix=Strings.Pose;ui.Reindex();
                         Shot("empty",238);
                         var g=new PoseCategory{name="站姿"};
                         var second=new PoseCategory{name="座りポーズ"};
@@ -294,7 +294,7 @@ namespace Gcnwm.Tests
                         ui.Generate(g.poses.Take(4),false,false);
                         ui.notice=Strings.Summary(2,8,0,0,0,0);
                         Shot("list",795);
-                        ui.advanced=true;Shot("advanced",1000);ui.advanced=false;
+                        ui.advanced=true;Shot("advanced",1240);ui.advanced=false;
                         g.poses[0].animationClip=null;
                         ui.issues=BuildChecks.Scan(lib);Shot("diagnostics",880);
                         ui.issues=null;g.poses[0].animationClip=clips[0];

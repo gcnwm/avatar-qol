@@ -29,7 +29,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
 
             // 最上位オブジェクトのみで実行
-            if (!_component.IsRootComponent())
+            if (!_component.gameObject.activeInHierarchy || !_component.IsRootComponent())
             {
                 yield break;
             }
@@ -37,7 +37,11 @@ namespace com.hhotatea.avatar_pose_library.logic
             // データ抽出
             var combinedData = AvatarPoseData.Combine(
                 _component.GetComponentMember()
-                    .Select(e => e.data)
+                    .Select(e => {
+                        var copy=new AvatarPoseData();
+                        UnityEditor.EditorJsonUtility.FromJsonOverwrite(UnityEditor.EditorJsonUtility.ToJson(e.data),copy);
+                        return copy;
+                    })
                     .ToArray());
             if (combinedData.Count == 0)
             {
@@ -47,37 +51,28 @@ namespace com.hhotatea.avatar_pose_library.logic
             foreach (var data in combinedData)
             {
                 // AvatarPoseLibrary のデータからパラメータ設定を構築
-                var parameterGameObj = ParameterBuilder.BuildPoseParameter(data);
-                var mParams = parameterGameObj.GetComponent<ModularAvatarParameters>();
-
-                try
+                foreach (var cfg in ParameterBuilder.Describe(data))
                 {
-                    foreach (var cfg in mParams.parameters)
+                    var type = cfg.syncType switch
                     {
-                        var type = cfg.syncType switch
-                        {
-                            ParameterSyncType.Bool => AnimatorControllerParameterType.Bool,
-                            ParameterSyncType.Int => AnimatorControllerParameterType.Int,
-                            ParameterSyncType.Float => AnimatorControllerParameterType.Float,
-                            _ => AnimatorControllerParameterType.Float
-                        };
+                        ParameterSyncType.Bool => AnimatorControllerParameterType.Bool,
+                        ParameterSyncType.Int => AnimatorControllerParameterType.Int,
+                        ParameterSyncType.Float => AnimatorControllerParameterType.Float,
+                        _ => AnimatorControllerParameterType.Float
+                    };
 
-                        yield return new ProvidedParameter(
-                            name: cfg.nameOrPrefix,
-                            namespace_: ParameterNamespace.Animator,
-                            source: _component,
-                            plugin: DataConvertPlugin.Instance,
-                            parameterType: type
-                        )
-                        {
-                            WantSynced = !cfg.localOnly
-                        };
-                    }
+                    yield return new ProvidedParameter(
+                        name: cfg.nameOrPrefix,
+                        namespace_: ParameterNamespace.Animator,
+                        source: _component,
+                        plugin: DataConvertPlugin.Instance,
+                        parameterType: type
+                    )
+                    {
+                        WantSynced = !cfg.localOnly
+                    };
                 }
-                finally
-                {
-                    Object.DestroyImmediate(parameterGameObj);
-                }
+
             }
         }
     }

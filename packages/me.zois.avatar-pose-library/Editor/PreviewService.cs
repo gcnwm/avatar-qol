@@ -273,7 +273,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 if (!Has(b.path.Length == 0 ? template.transform : template.transform.Find(b.path), b))
                     lost.Add($"{b.path} / {b.propertyName}");
             }
-            return lost.Count == 0 ? null : AplText.Get("PreviewService2") + string.Join(", ", lost);
+            return lost.Count == 0 ? null : AplText.Get("PreviewService2",string.Join(", ", lost));
         }
 
         // Read only already-known keys. A cache miss here never starts avatar processing.

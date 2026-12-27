@@ -48,7 +48,9 @@ namespace com.hhotatea.avatar_pose_library.editor
             Load();
             return tables.TryGetValue(code,out var table)&&table.TryGetValue(key,out var text)?text:null;
         }
-        public static string In(string code,string key)=>Raw(code,key)??Raw("en",key)??Raw("zh",key)??key;
+        public static string In(string code,string key)=>Resolve(code,key,Raw);
+        public static string Resolve(string code,string key,Func<string,string,string> lookup)
+            =>lookup(code,key)??lookup("en",key)??lookup("zh",key)??key;
         public static string Get(string key,params object[] args)
         {
             string value=In(Language,key);

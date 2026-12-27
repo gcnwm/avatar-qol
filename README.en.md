@@ -6,11 +6,11 @@ APL Next builds VRChat pose menus in Unity. Version 2.0.0-alpha.1 is unpublished
 
 For a new project, install the local package from packages/me.zois.avatar-pose-library/package.json. Add AvatarPoseLibrary under the avatar, initialize it and drag folders or animation clips onto the Inspector. Drop onto a group to append clips. Sync adds new clips after confirmation and leaves existing entries in place.
 
-Use Ctrl or Shift to select poses, drag to reorder and open a pose to edit tracking, playback and audio. Preview generation may pause Unity. Automatic previews are off by default. The interface language, view, list height and automatic preview preference are local. Advanced settings control the built menu language. Default preserves existing output. Custom names stay unchanged.
+Use Ctrl or Shift to select poses, drag to reorder and open a pose to edit tracking, playback and audio. Preview generation may pause Unity. Automatic previews are off by default. The interface language, view, list height and automatic preview preference are local. Advanced settings control the built menu language. Original English preserves the previous menu labels. Choose the interface language at the bottom of the Inspector. Custom names stay unchanged.
 
-Auto icons are generated during the build. Turn this off to assign an image or save a generated preview as a new PNG under Assets. Undo restores the previous assignment and keeps the PNG. Use Check to locate problems. Parameter estimates may change as other plugins process the avatar. Check NDMF reports before uploading.
+Auto icons are generated during the build. Turn this off to assign an image or save a generated preview as a new PNG under Assets. Undo restores the previous assignment and keeps the PNG. Use Check in the title row to locate problems. Advisory messages stay in the Inspector. Only upload errors go to the NDMF report. Parameters of the same name and type can be shared. Sync extra parameters shares finger, action and playback states, plus pose FX when the FX layer is enabled. Parameter estimates may change as other plugins process the avatar. Check NDMF reports before uploading.
 
-Save Library stores references to project assets. Apply Library compares groups before updating, copying or replacing them. Review removals and missing references before confirming.
+Save as library stores references to project assets. Apply library compares groups before updating, copying or replacing them. Review removals and missing references before confirming.
 
 ## Upgrading and restoring
 

@@ -92,46 +92,36 @@ namespace com.hhotatea.avatar_pose_library.editor
             }
             if(paths.children.Count>0){paths.text=AplText.Get("Paths",paths.children.Count);result.Add(paths);}
             group=null;pose=null;
-            var all=root.GetComponentsInChildren<AvatarPoseLibrary>().Where(x=>x.data!=null).ToArray();
-            if(!descriptor || all.FirstOrDefault()!=lib)return result;
-            var parameters=descriptor.expressionParameters;
-            int bits=parameters?parameters.CalcTotalCost():0;
-            var seen=new HashSet<string>();
-            void Count(string name,int cost)
-            {
-                if(!seen.Add(name)){Add("Conflict",false,name);return;}
-                bits+=cost;
-            }
-            if(parameters)foreach(var p in parameters.parameters)if(!string.IsNullOrEmpty(p.name))Count(p.name,0);
-            void Include(ParameterConfig cfg)
-            {
-                if(string.IsNullOrEmpty(cfg.nameOrPrefix)||cfg.syncType==ParameterSyncType.NotSynced)return;
-                Count(cfg.nameOrPrefix,cfg.localOnly?0:cfg.syncType==ParameterSyncType.Bool?1:8);
-            }
-            foreach(var ma in root.GetComponentsInChildren<ModularAvatarParameters>())foreach(var cfg in ma.parameters)Include(cfg);
-            // UpdateParameter mutates the entries, so calculate on copies only.
-            var copies=all.Select(x=>{
-                var copy=new AvatarPoseData();
-                EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(x.data),copy);
-                return copy;
-            }).ToArray();
-            foreach(var combined in AvatarPoseData.Combine(copies))
-                foreach(var cfg in ParameterBuilder.Describe(combined))Include(cfg);
+            if(!descriptor)return result;
+            int bits=Bits(root.gameObject,name=>Add("Conflict",false,name));
             if(bits>VRCExpressionParameters.MAX_PARAMETER_COST)Add("Budget",true,bits,VRCExpressionParameters.MAX_PARAMETER_COST);
             return result;
+        }
+
+        public static int Bits(GameObject root,Action<string> conflict=null)
+        {
+            // Descriptor declarations already participate in the NDMF merge.
+            var mismatches=new HashSet<string>();
+            var parameters=ParameterInfo.ForUI.GetParametersForObject(root,(kind,a,b)=>{
+                if(kind==ParameterInfo.ConflictType.TypeMismatch &&
+                    (a.Source is AvatarPoseLibrary || b.Source is AvatarPoseLibrary))
+                    mismatches.Add(a.EffectiveName);
+            }).ToArray();
+            foreach(var name in mismatches)conflict?.Invoke(name);
+            return parameters.Where(p=>p.Namespace==ParameterNamespace.Animator).Sum(p=>p.BitUsage);
         }
 
         static readonly Localizer Messages=new("en",()=>new List<(string,Func<string,string>)>{
             ("en",key=>key=="APL"?"{0}":null)});
         internal static void Report(AvatarPoseLibrary[] libraries)
         {
-            foreach(var lib in libraries)
+            foreach(var lib in libraries.Take(1))
             {
                 try
                 {
                     using(ErrorReport.WithContextObject(lib))
-                        foreach(var issue in Scan(lib))
-                            ErrorReport.ReportError(Messages,issue.fatal?ErrorSeverity.NonFatal:ErrorSeverity.Information,"APL",issue.text);
+                        foreach(var issue in Scan(lib).Where(i=>i.fatal))
+                            ErrorReport.ReportError(Messages,ErrorSeverity.NonFatal,"APL",issue.text);
                 }
                 catch(Exception error){Debug.LogWarning(error.Message,lib);}
             }

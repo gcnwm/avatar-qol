@@ -47,7 +47,6 @@ namespace Gcnwm.AplFolderImport
         internal static string Stale => AplText.Get("Stale");
         internal static string Ready => AplText.Get("Ready");
         internal static string Locate => AplText.Get("Locate");
-        internal static string Move => AplText.Get("Move");
         internal static string Match => AplText.Get("Match");
         internal static string On => AplText.Get("On");
         internal static string Off => AplText.Get("Off");
@@ -76,7 +75,6 @@ namespace Gcnwm.AplFolderImport
         internal static string Pick => AplText.Get("Pick");
         internal static string CreateGroup => AplText.Get("CreateGroup");
         internal static string NewGroup => AplText.Get("NewGroup");
-        internal static string SyncTitle => AplText.Get("SyncTitle");
         internal static string Append => AplText.Get("Append");
         internal static string Refresh => AplText.Get("Refresh");
         internal static string Clear => AplText.Get("Clear");
@@ -91,9 +89,6 @@ namespace Gcnwm.AplFolderImport
         internal static string Hint => AplText.Get("Hint");
         internal static string Edit => AplText.Get("Edit");
         internal static string Loose => AplText.Get("Loose");
-        internal static string Keep => AplText.Get("Keep");
-        internal static string Kept => AplText.Get("Kept");
-        internal static string Items => AplText.Get("Items");
         internal static string Selected(int n) => AplText.Get("Selected", n);
         internal static string Title(int n) => AplText.Get("Title", n);
         internal static string Progress(int n,int total) => AplText.Get("Progress", n, total);

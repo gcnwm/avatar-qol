@@ -15,7 +15,7 @@ namespace Gcnwm.AplFolderImport
         internal sealed class Item
         {
             public PoseEntry incoming, local;
-            public bool take, allowMissingPath;
+            public bool take, missingPath, allowMissingPath;
             public string difference, warning;
             public string Title => incoming.GetDisplayName(incoming.animationClip?incoming.animationClip.name:AplText.Get("NoClip"));
         }
@@ -108,7 +108,7 @@ namespace Gcnwm.AplFolderImport
                 item.difference=match==null?AplText.Get("CollectionPlan4"):string.Join("、",changes);
                 Check(item);
                 if(local!=null && local.poses.Any(x=>x!=match && x.GetDisplayName(x.animationClip?x.animationClip.name:"")==item.Title))
-                    item.warning+=AplText.Get("CollectionPlan5");
+                    item.warning=AplText.Get("CollectionPlan5",item.warning).Trim();
                 item.take=(match==null || method==Method.Replace) && string.IsNullOrEmpty(item.warning);
                 row.items.Add(item);
             }
@@ -117,18 +117,19 @@ namespace Gcnwm.AplFolderImport
         internal void Check(Item item)
         {
             var pose=item.incoming;
+            item.missingPath=false;
             var problems=new HashSet<string>();
             if(!pose.animationClip) problems.Add(AplText.Get("CollectionPlan6"));
             foreach(var field in new[]{"beforeAnimationClip","afterAnimationClip","audioClip","thumbnail","target"})
                 if(required.Contains(pose.localId+"/"+field) && !(typeof(PoseEntry).GetField(field).GetValue(pose) as UnityEngine.Object))
-                    problems.Add(AplText.Get("CollectionPlan7")+Strings.Labels[field]);
+                    problems.Add(AplText.Get("CollectionPlan7",Strings.Labels[field]));
             foreach(var clip in new[]{pose.animationClip,pose.beforeAnimationClip,pose.afterAnimationClip})
             {
                 if(!clip) continue;
                 foreach(var b in AnimationUtility.GetCurveBindings(clip).Concat(AnimationUtility.GetObjectReferenceCurveBindings(clip)))
                 {
                     if(b.type==typeof(Animator) && nonHuman && clip.humanMotion) problems.Add(AplText.Get("CollectionPlan8"));
-                    if(!item.allowMissingPath && b.path!="" && !root.Find(b.path)) problems.Add(AplText.Get("CollectionPlan9")+b.path);
+                    if(!item.allowMissingPath && b.path!="" && !root.Find(b.path)) {item.missingPath=true;problems.Add(AplText.Get("CollectionPlan9",b.path));}
                 }
             }
             item.warning=string.Join("、",problems);
@@ -171,7 +172,7 @@ namespace Gcnwm.AplFolderImport
                         continue;
                     }
                     Check(item);
-                    if(!string.IsNullOrEmpty(item.warning)) throw new InvalidOperationException(item.warning+AplText.Get("CollectionPlan13"));
+                    if(!string.IsNullOrEmpty(item.warning)) throw new InvalidOperationException(AplText.Get("CollectionPlan13",item.warning));
                     var copy=PoseCollection.Copy(item.incoming);
                     copy.sourceKey=method==Method.Append?"":prefix+copy.localId;
                     copy.localId=index<0?Guid.NewGuid().ToString("N"):local.poses[index].localId;

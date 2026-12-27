@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using nadena.dev.ndmf;
+using nadena.dev.ndmf.platform;
+using nadena.dev.modular_avatar.core;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
@@ -96,6 +99,9 @@ namespace Gcnwm.Tests
                     name="p"+i,valueType=VRCExpressionParameters.ValueType.Int,networkSynced=true}).ToArray();
                 Assert.True(Has("Budget"));
                 parameters.parameters[1].name="p0";
+                Assert.False(Has("Conflict"));
+                lib.data.parameterOverride="fixture";
+                parameters.parameters[1].name="AnimPosePlay_fixture";
                 Assert.True(Has("Conflict"));
                 var lost=new Texture2D(1,1);
                 pose.thumbnail=lost;
@@ -123,6 +129,70 @@ namespace Gcnwm.Tests
             var go=MenuBuilder.BuildPoseMenu(lib.data.UpdateParameter());
             try{Assert.AreEqual("Custom",go.name);Assert.True(go.transform.Find(AplText.Raw("ja","Menusetting")));}
             finally{Object.DestroyImmediate(go);}
+        }
+
+        [Test] public void MissingEnglishAndPrefab()
+        {
+            Assert.AreEqual(AplText.Raw("zh","Check"),AplText.Resolve("xx","Check",(c,k)=>c=="zh"?AplText.Raw(c,k):null));
+            var path="Assets/"+Guid.NewGuid().ToString("N")+".prefab";
+            pose.animationClip=null;
+            var instance=(GameObject)PrefabUtility.InstantiatePrefab(PrefabUtility.SaveAsPrefabAsset(root,path));
+            try
+            {
+                var component=instance.GetComponent<AvatarPoseLibrary>();
+                foreach(var c in AplText.Codes)
+                {
+                    AplText.Choice=c;
+                    Object.DestroyImmediate(Editor.CreateEditor(component));
+                    Assert.False(PrefabUtility.HasPrefabInstanceAnyOverrides(instance,false));
+                }
+            }
+            finally {Object.DestroyImmediate(instance);AssetDatabase.DeleteAsset(path);}
+        }
+
+        [TestCase("shared"),TestCase("rename"),TestCase("internal"),TestCase("prefix"),
+         TestCase("EditorOnly"),TestCase("descriptor"),TestCase("inactive")]
+        public void BudgetMatchesBuild(string scenario)
+        {
+            root.AddComponent<Animator>();
+            var avatar=root.AddComponent<VRCAvatarDescriptor>();
+            var parameters=ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            parameters.parameters=new[]{new VRCExpressionParameters.Parameter{name="existing",
+                valueType=VRCExpressionParameters.ValueType.Bool,networkSynced=true}};
+            avatar.expressionParameters=parameters;
+            lib.data.parameterOverride="sample";
+            lib.isInitialized=true;
+            pose.autoThumbnail=false;
+            clip.SetCurve("Absent",typeof(Transform),"localPosition.x",AnimationCurve.Linear(0,0,1,1));
+            void Add(string name,bool special)
+            {
+                var go=new GameObject(name);
+                go.transform.SetParent(root.transform);
+                var ma=go.AddComponent<ModularAvatarParameters>();
+                ma.parameters.Add(new ParameterConfig{nameOrPrefix=name,syncType=ParameterSyncType.Bool,
+                    remapTo=special && scenario=="rename"?"shared":"",
+                    internalParameter=special && scenario=="internal",isPrefix=special && scenario=="prefix"});
+                if(special && scenario=="EditorOnly")go.tag="EditorOnly";
+                if(special && scenario=="inactive")go.SetActive(false);
+            }
+            Add("shared",false);
+            Add(scenario=="descriptor"?"existing":scenario=="shared"||scenario=="internal"?"shared":"second",true);
+            try
+            {
+                var issues=BuildChecks.Scan(lib);
+                Assert.True(issues.Any(i=>i.key=="Paths"));
+                Assert.False(issues.Any(i=>i.key=="Conflict"));
+                int predicted=BuildChecks.Bits(root);
+                using(new OverrideTemporaryDirectoryScope(null))
+                {
+                    var ctx=AvatarProcessor.ProcessAvatar(root,AmbientPlatform.DefaultPlatform);
+                    Assert.False(ctx.ErrorReport.Errors.Any(e=>e.Plugin is DataConvertPlugin));
+                    int actual=avatar.expressionParameters.CalcTotalCost();
+                    Debug.Log($"APL budget {scenario} predicted={predicted} actual={actual} reports={ctx.ErrorReport.Errors.Count}");
+                    Assert.AreEqual(actual,predicted);
+                }
+            }
+            finally{Object.DestroyImmediate(parameters);}
         }
 
         [Test] public void IconUndo()
