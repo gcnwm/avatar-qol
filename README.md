@@ -1,0 +1,16 @@
+# APL Next
+
+APL Next 可以在 Unity 中为 VRChat Avatar 创建姿势菜单。当前版本是 2.0.0-alpha.1，尚未发布。
+
+## 本地使用
+
+使用 Unity 2022.3.22f1。先在项目副本中安装 VRChat Avatars SDK 3.10.7、NDMF 1.15.4 和 Modular Avatar 1.20.1。然后在 Unity Package Manager 中选择从磁盘安装，打开 `packages/me.zois.avatar-pose-library/package.json`。
+
+如果项目已有官方 AvatarPoseLibrary 或旧版 Folder Import，请先备份完整项目并检查其他包是否依赖它们。不要让两套组件脚本同时存在。依赖冲突未解决前请继续使用旧版。需要回退时关闭 Unity，恢复完整备份。
+
+## 添加姿势
+
+1. 在 Avatar 下的对象上添加 `AvatarPoseLibrary` 组件，点击 **Initialize pose library**。
+2. 把 Project 中的动画文件夹拖到 Inspector 的导入区域。每个文件夹生成一组，包含子目录中的动画。也可以从组件菜单选择 **Import Pose Folder**。
+3. 在组件数据中调整分类、动画、循环、速度和图标。点击 **MA 整组预览** 查看一组姿势。
+4. 构建时会生成菜单、参数和动画控制器。预览会处理 Avatar 副本，启用优化插件时，部分表情可能与构建结果不同。

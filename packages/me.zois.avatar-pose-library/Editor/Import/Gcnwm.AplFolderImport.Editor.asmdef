@@ -1,0 +1,11 @@
+{
+  "name": "Gcnwm.AplFolderImport.Editor",
+  "references": [
+    "com.hhotatea.avatar-pose-library.Runtime",
+    "com.hhotatea.avatar-pose-library.Editor",
+    "VRC.SDKBase",
+    "VRC.SDK3A",
+    "nadena.dev.ndmf"
+  ],
+  "includePlatforms": ["Editor"]
+}

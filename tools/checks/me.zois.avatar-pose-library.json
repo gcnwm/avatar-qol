@@ -1,0 +1,14 @@
+{
+  "tagPrefix": "avatar-pose-library",
+  "required": [
+    "Editor/Defaults/Library.asset",
+    "Editor/Plugin/DataConvertPlugin.cs"
+  ],
+  "guids": {
+    "50a4ff4bbe9d7e94d87e1d2b7eb12833": "Runtime/Component/AvatarPoseLibrary.cs.meta",
+    "3c2c2e7390444f889d29059690313d8b": "Editor/Defaults/Library.asset.meta"
+  },
+  "license": "Copyright (c) 2025 HhotateA",
+  "denyList": "RestrictedHashes.txt",
+  "denyCount": 104
+}

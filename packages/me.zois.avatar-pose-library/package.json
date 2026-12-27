@@ -1,0 +1,15 @@
+{
+  "name": "me.zois.avatar-pose-library",
+  "displayName": "APL Next",
+  "version": "2.0.0-alpha.1",
+  "unity": "2022.3",
+  "description": "Build pose menus and preview pose groups for VRChat avatars.",
+  "author": { "name": "zois" },
+  "license": "MIT",
+  "legacyPackages": ["com.hhotatea.avatar-pose-library", "com.gcnwm.apl-folder-import"],
+  "vpmDependencies": {
+    "com.vrchat.avatars": ">=3.10.7 <4.0.0",
+    "nadena.dev.ndmf": ">=1.15.4 <2.0.0",
+    "nadena.dev.modular-avatar": ">=1.20.1 <2.0.0"
+  }
+}
