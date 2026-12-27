@@ -32,6 +32,8 @@ namespace com.hhotatea.avatar_pose_library.editor
         int anchor=-1, version;
         bool queued, resizing, dragging;
         internal Rect viewport;
+        Vector2 pointer;
+        double lastDrag;
         float height=354;
         int pressed=-1;
         readonly List<PoseEntry> visiblePoses=new();
@@ -309,6 +311,18 @@ namespace com.hhotatea.avatar_pose_library.editor
                 scroll.y=lines.FirstOrDefault(l=>rows[l.start].group==focus).y;
                 focus=null;
             }
+            if(input.isMouse) pointer=input.mousePosition;
+            if(dragging && input.type==EventType.Repaint)
+            {
+                double now=EditorApplication.timeSinceStartup;
+                float step=360*Mathf.Min(.05f,(float)(now-lastDrag));
+                lastDrag=now;
+                int direction=pointer.y<area.y+22?-1:pointer.y>area.yMax-22?1:0;
+                scroll.y=Mathf.Clamp(scroll.y+step*direction,0,Mathf.Max(0,total-area.height));
+                if(direction!=0) Repaint();
+            }
+            Rect insertion=default;
+            var cursor=pointer-area.position+scroll;
             scroll=GUI.BeginScrollView(area,scroll,new Rect(0,0,width,total),false,true);
             visible=0;
             var todo=new List<PoseEntry>();
@@ -329,6 +343,12 @@ namespace com.hhotatea.avatar_pose_library.editor
                     int i=line.start+j;
                     var (g,p)=rows[i];
                     var rect=new Rect(j*width/columns,line.y,p==null?width:width/columns,line.height-2);
+                    if(dragging && rect.Contains(cursor))
+                    {
+                        EditorGUI.DrawRect(rect,new Color(.21f,.55f,.93f,.35f));
+                        insertion=p==null?new Rect(0,rect.yMax-3,width,3):
+                            grid?new Rect(rect.x,rect.y,3,rect.height):new Rect(0,rect.y,width,3);
+                    }
                     if(dragging && input.type==EventType.MouseUp && rect.Contains(input.mousePosition))
                     {
                         dragging=false;pressed=-1;
@@ -368,7 +388,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                     float size=grid?82:46;
                     var tile=new Rect(rect.x+(grid?(rect.width-size)/2:4),rect.y+3,size,size);
                     EditorGUI.DrawRect(tile,new Color(.48f,.48f,.48f,.18f));
-                    var texture=frame.Image?frame.Image:!p.autoThumbnail?p.thumbnail:null;
+                    var texture=frame.Image?frame.Image:!p.autoThumbnail?LegacyIcon.Display(p.thumbnail):null;
                     if(texture) GUI.DrawTexture(tile,texture,ScaleMode.ScaleToFit);
                     else GUI.DrawTexture(tile,DynamicVariables.Settings.Menu.pose.thumbnail,ScaleMode.ScaleToFit);
                     var text=new Rect(rect.x+(grid?6:58),rect.y+(grid?86:6),rect.width-(grid?12:92),20);
@@ -403,7 +423,10 @@ namespace com.hhotatea.avatar_pose_library.editor
                     }
                 }
             }
+            if(dragging && insertion.width>0) EditorGUI.DrawRect(insertion,new Color(.28f,.7f,1));
             GUI.EndScrollView();
+            if(dragging)
+                GUI.Box(new Rect(area.xMax-145,pointer.y>area.center.y?area.y+4:area.yMax-27,125,22),$"正在移动 {selected.Count} 项",EditorStyles.helpBox);
             if(input.rawType==EventType.MouseUp) {dragging=false;pressed=-1;}
             if(todo.Count>0 && !queued && !AnimationMode.InAnimationMode() && !EditorApplication.isPlayingOrWillChangePlaymode)
             {
@@ -418,6 +441,13 @@ namespace com.hhotatea.avatar_pose_library.editor
             {
                 var prop=parent.FindPropertyRelative(key);
                 if(key=="name") EditorGUILayout.DelayedTextField(prop,new GUIContent(Labels[key]));
+                else if(key=="thumbnail" && !prop.objectReferenceValue && LegacyIcon.Display(parent.propertyPath=="data"?Data.thumbnail:
+                    parent.propertyPath.Contains(".poses.")?detail.thumbnail:current.thumbnail) is Texture2D mapped && mapped)
+                {
+                    EditorGUI.BeginChangeCheck();
+                    var next=EditorGUILayout.ObjectField(Labels[key],mapped,typeof(Texture2D),false);
+                    if(EditorGUI.EndChangeCheck()) prop.objectReferenceValue=next;
+                }
                 else if(key=="writeDefaultType")
                 {
                     int value=EditorGUILayout.Popup(Labels[key],prop.enumValueIndex,new[]{Strings.Match,Strings.On,Strings.Off});

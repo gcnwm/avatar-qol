@@ -289,6 +289,14 @@ namespace Gcnwm.Tests
                         ui.Generate(g.poses.Take(4),false,false);
                         ui.notice="新建 2 组，新增 8 项。跳过 0";
                         Shot("list");
+                        void Pointer(EventType kind,int y) => win.SendEvent(new Event{
+                            type=kind,mousePosition=new Vector2(70,ui.viewport.y+6+y),button=0});
+                        Pointer(EventType.MouseDown,48);
+                        Pointer(EventType.MouseDrag,156);
+                        Shot("drag");
+                        Pointer(EventType.MouseUp,-10);
+                        ui.selected.Clear();
+                        ui.detail=null;
                         ui.grid=true;
                         Shot("grid");
                         ui.grid=false;

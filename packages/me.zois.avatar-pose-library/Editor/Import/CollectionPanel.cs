@@ -73,16 +73,18 @@ namespace com.hhotatea.avatar_pose_library.editor
             EditorGUI.BeginChangeCheck();
             collection=(PoseCollection)EditorGUILayout.ObjectField("姿势库",collection,typeof(PoseCollection),false);
             var mode=(CollectionPlan.Method)EditorGUILayout.Popup("应用方式",(int)(comparison?.method??0),
-                new[]{"按标识合并","追加副本","替换选定组"});
+                new[]{"更新已有姿势","另存为新组","替换选定组"});
             if(EditorGUI.EndChangeCheck())
             {
                 comparison=null;
                 if(collection) Later(()=>comparison=new CollectionPlan(Library,collection,mode));
             }
             if(comparison==null) return true;
-            if(comparison.nonHuman) EditorGUILayout.HelpBox("目标不是人形角色。请跳过不适用的肌肉动画。",MessageType.Warning);
+            if(comparison.nonHuman && comparison.groups.SelectMany(g=>g.items).Any(i=>
+                new[]{i.incoming.animationClip,i.incoming.beforeAnimationClip,i.incoming.afterAnimationClip}.Any(c=>c && c.humanMotion))) EditorGUILayout.HelpBox("目标不是人形角色。请跳过不适用的肌肉动画。",MessageType.Warning);
+            if(mode==CollectionPlan.Method.Replace) EditorGUILayout.HelpBox("用来源组覆盖所选组，未保留的姿势将被移除。",MessageType.Warning);
             if(mode==CollectionPlan.Method.Append) EditorGUILayout.HelpBox("每次确认都会新建独立副本。",MessageType.Warning);
-            if(mode==CollectionPlan.Method.Merge) EditorGUILayout.HelpBox("已有内容默认保留，勾选要使用的来源版本。",MessageType.Info);
+            if(mode==CollectionPlan.Method.Merge) EditorGUILayout.HelpBox("匹配之前导入的姿势，默认保留已有内容，勾选要使用的来源版本。",MessageType.Info);
             changesScroll=EditorGUILayout.BeginScrollView(changesScroll,GUILayout.MaxHeight(450));
             foreach(var row in comparison.groups)
             {
@@ -103,10 +105,11 @@ namespace com.hhotatea.avatar_pose_library.editor
                     foreach(var extra in row.local.poses.Except(row.items.Select(i=>i.local)))
                         GUILayout.Label("仅本地 · "+Name(extra));
                 }
+                int same=0;
                 foreach(var item in row.items)
                 {
-                    if(item.difference=="" && string.IsNullOrEmpty(item.warning) && mode==CollectionPlan.Method.Merge) continue;
-                    item.take=EditorGUILayout.ToggleLeft(item.Title+"  ·  "+item.difference,item.take,new GUIStyle(EditorStyles.label){wordWrap=true});
+                    if(string.IsNullOrEmpty(item.difference) && string.IsNullOrEmpty(item.warning) && mode==CollectionPlan.Method.Merge) {same++;continue;}
+                    item.take=EditorGUILayout.ToggleLeft(item.Title+"  ·  "+(string.IsNullOrEmpty(item.difference)?"无变化":item.difference),item.take,new GUIStyle(EditorStyles.label){wordWrap=true});
                     if(!string.IsNullOrEmpty(item.warning))
                     {
                         EditorGUILayout.HelpBox(item.warning+"。可换用其他素材或取消勾选。",MessageType.Warning);
@@ -122,6 +125,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         }
                     }
                 }
+                if(same>0) GUILayout.Label($"另有 {same} 项相同");
                 if(mode==CollectionPlan.Method.Replace && row.local!=null)
                     EditorGUILayout.HelpBox("将移除 "+row.Removed.Count()+" 项\n"+string.Join("、",row.Removed.Select(Name)),MessageType.Warning);
             }

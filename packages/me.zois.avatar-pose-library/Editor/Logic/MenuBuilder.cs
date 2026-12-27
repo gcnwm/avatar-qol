@@ -19,7 +19,7 @@ namespace com.hhotatea.avatar_pose_library.logic
 
             var mResult = result.AddComponent<ModularAvatarMenuItem>();
             mResult.MenuSource = SubmenuSource.Children;
-            mResult.Control.icon = poseLibrary.thumbnail;
+            mResult.Control.icon = LegacyIcon.Display(poseLibrary.thumbnail);
             mResult.Control.type = VRCExpressionsMenu.Control.ControlType.SubMenu;
 
             if (poseLibrary.enableHeightParam ||
@@ -70,7 +70,7 @@ namespace com.hhotatea.avatar_pose_library.logic
 
                 var mFolder = folder.AddComponent<ModularAvatarMenuItem>();
                 mFolder.MenuSource = SubmenuSource.Children;
-                mFolder.Control.icon = category.thumbnail;
+                mFolder.Control.icon = LegacyIcon.Display(category.thumbnail);
                 mFolder.Control.type = VRCExpressionsMenu.Control.ControlType.SubMenu;
 
                 // 各ポーズステート
@@ -85,7 +85,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                     }
 
                     var mItem = item.AddComponent<ModularAvatarMenuItem>();
-                    mItem.Control.icon = pose.thumbnail;
+                    mItem.Control.icon = LegacyIcon.Display(pose.thumbnail);
                     mItem.Control.type = VRCExpressionsMenu.Control.ControlType.Toggle;
                     mItem.Control.parameter = new VRCExpressionsMenu.Control.Parameter
                     {

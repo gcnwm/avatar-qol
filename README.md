@@ -8,6 +8,36 @@ APL Next 可以在 Unity 中为 VRChat Avatar 创建姿势菜单。当前版本�
 
 如果项目已有官方 AvatarPoseLibrary 或旧版 Folder Import，请先备份完整项目并检查其他包是否依赖它们。不要让两套组件脚本同时存在。依赖冲突未解决前请继续使用旧版。需要回退时关闭 Unity，恢复完整备份。
 
+## 从官方 1.2.44 升级
+
+已有官方包的工程请走下面的换包流程。先在工程副本操作，关闭 Unity，在本仓库根目录用 PowerShell 7 执行。把工程路径改为副本的实际位置。工具在源码仓库的 tools/migration 下，发行 ZIP 不含工具。
+
+~~~powershell
+$project = Read-Host 'Unity 工程副本的完整路径'
+./tools/migration/Check.ps1 -Project $project
+./tools/migration/Snapshot.ps1 -Project $project -WhatIf
+./tools/migration/Snapshot.ps1 -Project $project
+~~~
+
+1. 看到「不能升级」先解决硬依赖或重复脚本。「需要先处理」请逐个核对列出的版本、代码和程序集。双份脚本可能让 Unity 无法编译，也会阻止包内提示运行。先备份，再移除手动导入的脚本副本及对应 meta，保留自己的场景和 Prefab。重新检查后再继续。
+2. 记下备份编号。工程内 .apl-backups 目录包含完整 Assets、Packages 和 ProjectSettings 及 SHA-256 清单。请预留多份工程的空间，另存一份离线备份，不要提交或分发它。外部依赖需单独保留。工具遇到目录链接会停止。
+3. 在本地注册此包，再安装。等待 vrc-get 列出将移除的官方包和已安装的旧扩展。清单不符或出现其他移除项就取消。
+
+~~~powershell
+$package = (Resolve-Path packages/me.zois.avatar-pose-library).Path
+vrc-get user-package add $package
+vrc-get install --offline --prerelease -p $project me.zois.avatar-pose-library 2.0.0-alpha.1
+~~~
+
+4. 打开工程检查组件、菜单、参数和构建。首次若报告旧包源文件不存在，等待导入结束后关闭重开，仍有错误就回退。库、组和姿势的官方默认图标会显示为自有图标，设置菜单文字有所不同。主动留空和自定义图标保持原样。仅打开不会重写引用。编辑姿势名称等内容可能按旧版规则改变参数名，请同步修改各平台工程。
+5. 完整回退时关闭 Unity，执行下面的命令。核对清单后输入 RESTORE。工具会再次备份当前工程，然后完整替换三个目录并逐项校验。只换回旧包会保留场景修改，旧版重新保存组件会丢失姿势库匹配用的标识，后续更新可能新增重复项。
+
+~~~powershell
+$backup = Read-Host '升级前备份编号'
+./tools/migration/Snapshot.ps1 -Project $project -Restore $backup -WhatIf
+./tools/migration/Snapshot.ps1 -Project $project -Restore $backup
+~~~
+
 ## 从动画建立姿势组
 
 1. 在 Avatar 下的对象上添加 AvatarPoseLibrary 组件，点击「初始化姿势库」。
@@ -33,7 +63,7 @@ APL Next 可以在 Unity 中为 VRChat Avatar 创建姿势菜单。当前版本�
 
 在来源组件点「保存为姿势库」，选择一组、多组或全部组，保存为项目内的 .asset。它引用原动画、音频和图标，不复制素材。选中该资产可以检查组数、姿势和缺失项。
 
-在目标组件点「应用姿势库」，选择资产并核对差异。默认按标识合并，保留已经改过的内容。要使用来源版本，请勾选对应姿势或组信息。追加副本会另建独立组，替换选定组会移除确认列表里的条目。库级开关和菜单需在保存及应用时分别选择。
+在目标组件点「应用姿势库」，选择资产并核对差异。默认选择「更新已有姿势」，保留已经改过的内容。要使用来源版本，请勾选对应姿势或组信息。「另存为新组」会另建独立组，替换选定组会移除确认列表里的条目。库级开关和菜单需在保存及应用时分别选择。
 
 缺少素材时可以重新指定或跳过。如果只有角色专属路径不存在，确认不需要这些曲线后可选择忽略缺失路径。应用后用目标角色重新生成预览。需要撤销时按 Ctrl+Z。
 
