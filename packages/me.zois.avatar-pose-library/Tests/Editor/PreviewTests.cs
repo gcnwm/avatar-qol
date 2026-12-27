@@ -338,6 +338,33 @@ namespace Gcnwm.Tests
             typeof(Material),typeof(GameObject)}.Select(t => Resources.FindObjectsOfTypeAll(t).Length));
 
         [Test]
+        public void SharedRuntimeAssets()
+        {
+            var renderer=root.GetComponentInChildren<MeshRenderer>();
+            var mesh=root.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh;
+            var tex=Own(new Texture2D(8,8));
+            var material=Own(new Material(Shader.Find("Unlit/Texture")));
+            material.mainTexture=tex;
+            renderer.sharedMaterials=new[]{material,material};
+            var controller=Own(new UnityEditor.Animations.AnimatorController());
+            controller.AddLayer("Runtime");
+            var animator=root.GetComponent<Animator>();
+            animator.runtimeAnimatorController=controller;
+            var before=EditorJsonUtility.ToJson(controller);
+            Service.Render(avatar,lens,new[]{Pose(20)});
+            var copies=(HashSet<Object>)typeof(Service).GetField("copies",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static).GetValue(null);
+            var assets=copies.ToArray();
+            Assert.AreEqual(assets.Length,assets.Distinct().Count());
+            Service.Clear();
+            Assert.AreSame(controller,animator.runtimeAnimatorController);
+            Assert.AreEqual(before,EditorJsonUtility.ToJson(controller));
+            Assert.AreSame(mesh,root.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh);
+            Assert.AreSame(material,renderer.sharedMaterials[1]);
+            Assert.AreSame(tex,material.mainTexture);
+            Assert.IsTrue(assets.All(x=>!x));
+        }
+
+        [Test]
         public void CleanupOnCancellation()
         {
             if (Optimizer != null) root.AddComponent(Optimizer);
@@ -377,17 +404,19 @@ namespace Gcnwm.Tests
             return request.GetData<Color32>().ToArray();
         }
 
-        AnimationClip HumanSetup()
+        AnimationClip HumanSetup(bool alternate = false)
         {
             var bones = new List<Transform> { root.transform };
             Transform Bone(string name, Transform parent, float x, float y, float z=0)
             {
-                var t = Child(name,parent).transform;
+                var t = Child(alternate ? "B_"+name : name,parent).transform;
+                if (alternate && name.EndsWith("UpperArm")) t.localRotation = Quaternion.Euler(0,0,4);
+                if (alternate && name.EndsWith("LowerArm")) x *= 1.22f;
                 t.localPosition = new Vector3(x,y,z);
                 bones.Add(t);
                 return t;
             }
-            var hips = Bone("Hips",root.transform,0,.95f);
+            var hips = Bone("Hips",alternate ? Bone("Pivot",root.transform,0,0) : root.transform,0,.95f);
             var chest = Bone("Chest",Bone("Spine",hips,0,.16f),0,.22f);
             var head = Bone("Head",Bone("Neck",chest,0,.18f),0,.12f);
             Part(head,Vector3.forward*.24f,Vector3.one*.12f,Color.red);
@@ -408,7 +437,7 @@ namespace Gcnwm.Tests
             var desc = new HumanDescription {
                 skeleton=bones.Select(t=>new SkeletonBone { name=t.name,position=t.localPosition,
                     rotation=t.localRotation,scale=t.localScale }).ToArray(),
-                human=bones.Skip(1).Select(t=>new HumanBone { boneName=t.name,humanName=t.name,
+                human=bones.Skip(alternate ? 2 : 1).Select(t=>new HumanBone { boneName=t.name,humanName=alternate ? t.name.Substring(2) : t.name,
                     limit=new HumanLimit {useDefaultValues=true} }).ToArray(),
                 upperArmTwist=.5f,lowerArmTwist=.5f,upperLegTwist=.5f,lowerLegTwist=.5f,armStretch=.05f,legStretch=.05f
             };
@@ -436,8 +465,11 @@ namespace Gcnwm.Tests
                 var asset=PoseCollection.Save(lib,folder+"/Poses.asset",lib.data.categories,Array.Empty<string>());
                 var strip=Own(new Texture2D(512,256,TextureFormat.RGBA32,false));
                 var left=Pixels(Service.Render(avatar,lens,new[]{persistent})[0]);
-                var other=Own(Object.Instantiate(root));
-                var dest=other.GetComponent<AvatarPoseLibrary>();
+                Setup();
+                HumanSetup(true);
+                for(int i=0;i<28;i++) Child("Extra"+i);
+                var other=root;
+                var dest=other.AddComponent<AvatarPoseLibrary>();
                 dest.data=new AvatarPoseData();
                 other.transform.localScale=Vector3.one*.83f;
                 var chest=other.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Chest);
@@ -450,6 +482,17 @@ namespace Gcnwm.Tests
                 Assert.AreSame(persistent,applied);
                 var right=Pixels(Service.Render(other.GetComponent<VRCAvatarDescriptor>(),lens,new[]{applied})[0]);
                 Assert.Greater(right.Count(c=>c.r>220 && c.b>220 && c.g<20),500);
+                var entry=dest.data.categories.Single().poses.Single();
+                entry.name="Sample";
+                entry.autoThumbnail=true;
+                var settings=DynamicVariables.Settings;
+                var size=settings.texSize;
+                try
+                {
+                    settings.texSize=256;
+                    CollectionAssert.AreEqual(right, Build(false,applied).GetPixels32());
+                }
+                finally { settings.texSize=size; }
                 strip.SetPixels32(0,0,256,256,left);
                 strip.SetPixels32(256,0,256,256,right);
                 strip.Apply();

@@ -65,8 +65,24 @@ namespace com.hhotatea.avatar_pose_library.editor
             return hash;
         }
 
+        const string Recovery = "Library/APLPreview.owner";
+
+        static void Recover()
+        {
+            if (!System.IO.File.Exists(Recovery)) return;
+            var fields = System.IO.File.ReadAllLines(Recovery);
+            if (fields.Length != 2 || !Guid.TryParseExact(fields[0], "N", out _) ||
+                !Guid.TryParseExact(fields[1], "N", out _)) return;
+            var path = "Assets/APLPreview_" + fields[0];
+            if (AssetDatabase.GUIDToAssetPath(fields[1]) != path ||
+                AssetDatabase.AssetPathToGUID(path) != fields[1]) return;
+            if (AssetDatabase.DeleteAsset(path)) System.IO.File.Delete(Recovery);
+            else Debug.LogError(AplText.Get("PreviewService1") + " " + path);
+        }
+
         static PreviewService()
         {
+            EditorApplication.delayCall += Recover;
             AssemblyReloadEvents.beforeAssemblyReload += Clear;
             EditorApplication.quitting += Clear;
             EditorApplication.playModeStateChanged += _ => Clear();
@@ -263,21 +279,27 @@ namespace com.hhotatea.avatar_pose_library.editor
                 // NDMF serializes every reachable nonpersistent asset on Finish.
                 // Never let the temporary container take ownership of source objects.
                 var detached = new Dictionary<Object, Object>();
-                void Isolate(Object target)
+                void Isolate(Object target, Object sourceAsset = null)
                 {
                     using var so = new SerializedObject(target);
+                    using var original = sourceAsset ? new SerializedObject(sourceAsset) : null;
                     var it = so.GetIterator();
                     while (it.Next(true))
                     {
                         if (it.propertyType != SerializedPropertyType.ObjectReference) continue;
-                        var obj = it.objectReferenceValue;
+                        var obj = original == null ? it.objectReferenceValue : original.FindProperty(it.propertyPath)?.objectReferenceValue;
                         if (!obj || obj is Component || obj is GameObject || EditorUtility.IsPersistent(obj)) continue;
                         if (!detached.TryGetValue(obj, out var clone))
                         {
-                            clone = Object.Instantiate(obj);
+                            if (obj.GetType().Namespace == "UnityEditor.Animations")
+                            {
+                                clone = (Object)Activator.CreateInstance(obj.GetType());
+                                EditorUtility.CopySerialized(obj, clone);
+                            }
+                            else clone = Object.Instantiate(obj);
                             detached.Add(obj, clone);
                             copies.Add(clone);
-                            Isolate(clone);
+                            Isolate(clone, obj);
                         }
                         it.objectReferenceValue = clone;
                     }
@@ -285,17 +307,24 @@ namespace com.hhotatea.avatar_pose_library.editor
                 }
                 foreach (var component in processing.GetComponentsInChildren<Component>(true))
                     if (component && !(component is Transform)) Isolate(component);
-                var guid = AssetDatabase.CreateFolder("Assets", "APLPreview_" + Guid.NewGuid().ToString("N"));
+                Recover();
+                var token = Guid.NewGuid().ToString("N");
+                var guid = AssetDatabase.CreateFolder("Assets", "APLPreview_" + token);
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (string.IsNullOrEmpty(path)) throw new InvalidOperationException(AplText.Get("PreviewService1"));
                 void Cleanup()
                 {
-                    if (AssetDatabase.AssetPathToGUID(path) == guid && !AssetDatabase.DeleteAsset(path))
-                        Debug.LogError(AplText.Get("PreviewService1") + " " + path);
+                    Recover();
                 }
                 AssemblyReloadEvents.beforeAssemblyReload += Cleanup;
                 try
                 {
+                    try { System.IO.File.WriteAllLines(Recovery, new[] { token, guid }); }
+                    catch
+                    {
+                        if (AssetDatabase.GUIDToAssetPath(guid) == path) AssetDatabase.DeleteAsset(path);
+                        throw;
+                    }
                     Process(path);
                 }
                 finally
@@ -393,6 +422,9 @@ namespace com.hhotatea.avatar_pose_library.editor
                             preparing = true;
                             prepare(avatar.gameObject);
                             fingerprint = Fingerprint(avatar.gameObject);
+                            // Asset imports can invalidate clip stamps during preparation.
+                            key = Hash128.Compute(clip.GetInstanceID() + lens + ClipHash(clip));
+                            pin.Add(key);
                             preparing = false;
                         }
                         var warning = Validate(clip);
