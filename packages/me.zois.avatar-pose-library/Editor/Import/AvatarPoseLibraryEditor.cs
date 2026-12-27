@@ -472,8 +472,12 @@ namespace com.hhotatea.avatar_pose_library.editor
             {
                 Fields(lib,"thumbnail","target","settings","parameterOverride","writeDefaultType");
                 EditorGUI.BeginChangeCheck();
-                Fields(lib,Toggles);
-                EditorGUILayout.HelpBox(AplText.Get("DeepHint"),MessageType.None);
+                foreach(var toggle in Toggles)
+                {
+                    Fields(lib,toggle);
+                    if(toggle=="enableDeepSync")
+                        EditorGUILayout.HelpBox(AplText.Get("DeepHint"),MessageType.None);
+                }
                 sync=EditorGUI.EndChangeCheck();
                 Fields(lib,"enableAutoResetAnim","suppressAdditiveAnimator","debugForceBuildError");
                 AdvancedOptions(lib);

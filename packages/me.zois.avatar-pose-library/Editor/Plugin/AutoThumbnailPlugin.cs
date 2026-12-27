@@ -17,6 +17,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             InPhase(BuildPhase.Optimizing)
                 .AfterPlugin("nadena.dev.modular-avatar")
+                .BeforePlugin("jp.lilxyzw.ndmfmeshsimplifier.NDMF.NDMFPlugin")
                 .BeforePlugin("com.anatawa12.avatar-optimizer")
                 .Run(AplText.Get("AutoThumbnailPlugin1"), ctx =>
                 {

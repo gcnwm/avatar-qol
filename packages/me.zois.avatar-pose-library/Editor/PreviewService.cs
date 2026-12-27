@@ -209,6 +209,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 assets.Add(source, clone);
                 return clone;
             }
+            foreach (var animator in template.GetComponentsInChildren<Animator>(true)) if (animator.avatar && !EditorUtility.IsPersistent(animator.avatar)) animator.avatar = Copy(animator.avatar);
             foreach (var r in template.GetComponentsInChildren<Renderer>(true))
             {
                 if (r is SkinnedMeshRenderer skin) skin.sharedMesh = Copy(skin.sharedMesh);
@@ -242,9 +243,66 @@ namespace com.hhotatea.avatar_pose_library.editor
             links.Read(processing);
             try
             {
-                using var scope = new OverrideTemporaryDirectoryScope(null);
-                var context = AvatarProcessor.ProcessAvatar(processing, AmbientPlatform.CurrentPlatform);
-                if (!context.Successful || !template) throw new InvalidOperationException(AplText.Get("PreviewService1"));
+                // Only the tested baseline can use a null asset saver. Unknown plugins
+                // get a container on their first run, without replaying failed passes.
+                bool external = AppDomain.CurrentDomain.GetAssemblies().Any(a =>
+                    a != typeof(AvatarProcessor).Assembly && a != typeof(AutoThumbnailPlugin).Assembly &&
+                    a.GetName().Name != "nadena.dev.ndmf.vrchat" && a.GetName().Name != "nadena.dev.modular-avatar.core.editor" &&
+                    a.IsDefined(typeof(ExportsPlugin), false));
+                void Process(string directory)
+                {
+                    using var scope = new OverrideTemporaryDirectoryScope(directory);
+                    var context = AvatarProcessor.ProcessAvatar(processing, AmbientPlatform.CurrentPlatform);
+                    if (!context.Successful || !template) throw new InvalidOperationException(AplText.Get("PreviewService1"));
+                }
+                if (!external)
+                {
+                    Process(null);
+                    return;
+                }
+                // NDMF serializes every reachable nonpersistent asset on Finish.
+                // Never let the temporary container take ownership of source objects.
+                var detached = new Dictionary<Object, Object>();
+                void Isolate(Object target)
+                {
+                    using var so = new SerializedObject(target);
+                    var it = so.GetIterator();
+                    while (it.Next(true))
+                    {
+                        if (it.propertyType != SerializedPropertyType.ObjectReference) continue;
+                        var obj = it.objectReferenceValue;
+                        if (!obj || obj is Component || obj is GameObject || EditorUtility.IsPersistent(obj)) continue;
+                        if (!detached.TryGetValue(obj, out var clone))
+                        {
+                            clone = Object.Instantiate(obj);
+                            detached.Add(obj, clone);
+                            copies.Add(clone);
+                            Isolate(clone);
+                        }
+                        it.objectReferenceValue = clone;
+                    }
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+                foreach (var component in processing.GetComponentsInChildren<Component>(true))
+                    if (component && !(component is Transform)) Isolate(component);
+                var guid = AssetDatabase.CreateFolder("Assets", "APLPreview_" + Guid.NewGuid().ToString("N"));
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (string.IsNullOrEmpty(path)) throw new InvalidOperationException(AplText.Get("PreviewService1"));
+                void Cleanup()
+                {
+                    if (AssetDatabase.AssetPathToGUID(path) == guid && !AssetDatabase.DeleteAsset(path))
+                        Debug.LogError(AplText.Get("PreviewService1") + " " + path);
+                }
+                AssemblyReloadEvents.beforeAssemblyReload += Cleanup;
+                try
+                {
+                    Process(path);
+                }
+                finally
+                {
+                    AssemblyReloadEvents.beforeAssemblyReload -= Cleanup;
+                    Cleanup();
+                }
             }
             finally
             {
