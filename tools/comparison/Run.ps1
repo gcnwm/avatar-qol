@@ -77,6 +77,12 @@ try {
             if ($mode -eq 'aao') { vrc-get install --offline -p $dir -y com.anatawa12.avatar-optimizer 1.9.26 }
             Invoke-Comparison $dir $mode
         }
+        Invoke-Comparison $p tests
+        $run = ([xml](Get-Content "$p/tests.xml" -Raw)).'test-suite'
+        Copy-Item "$p/tests.xml" "$p/tests-$mode.xml"
+        Copy-Item "$p/tests.log" "$p/tests-$mode.log"
+        if ($run.result -ne 'Passed' -or [int]$run.passed -lt 53 -or [int]$run.skipped) { throw "Check tests-$mode.xml" }
+        Write-Output "$mode passed $($run.passed) tests"
         foreach ($wd in 'MatchAvatar','OverrideTrue','OverrideFalse') {
             $name = "$wd-$mode.txt"
             if ((Get-FileHash "$p/$name").Hash -ne (Get-FileHash "$old/$name").Hash) {
@@ -92,8 +98,5 @@ try {
         Copy-Item "$LegacyProject/names.txt" $p
         Invoke-Comparison $p legacy
     }
-    Invoke-Comparison $p tests
-    $run = ([xml](Get-Content "$p/tests.xml" -Raw)).'test-suite'
-    if ($run.result -ne 'Passed' -or [int]$run.passed -lt 45 -or [int]$run.skipped) { throw 'Check tests.xml' }
-    Write-Output "Passed $($run.passed) tests"
+    Invoke-Comparison $p lifecycle
 } finally { Pop-Location }

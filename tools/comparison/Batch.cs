@@ -62,6 +62,12 @@ public sealed class Batch : ICallbacks
                     Debug.Log("Comparison finished compiling=false updating=false");
                     EditorApplication.Exit(0);
                     return;
+                case "lifecycle":
+                case "reloaded":
+                case "playing":
+                case "stopped":
+                    if (Lifecycle(stage)) return;
+                    break;
                 case "tests":
                     api = ScriptableObject.CreateInstance<TestRunnerApi>();
                     api.RegisterCallbacks(new Batch());
@@ -79,6 +85,63 @@ public sealed class Batch : ICallbacks
             Finish();
         }
         catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+
+    static bool Lifecycle(string stage)
+    {
+        var type = typeof(com.hhotatea.avatar_pose_library.editor.DynamicVariables).Assembly.GetType(
+            "com.hhotatea.avatar_pose_library.editor.PreviewService", true);
+        long Bytes() => (long)type.GetProperty("Bytes").GetValue(null);
+        void Verify(string step)
+        {
+            if (Bytes() != 0 || EditorUtility.InstanceIDToObject(SessionState.GetInt("previewId", 0)))
+                throw new Exception("Preview survived " + step);
+            Debug.Log("Lifecycle cleared " + step);
+        }
+        if (stage == "playing")
+        {
+            if (!EditorApplication.isPlaying) throw new Exception("Did not enter play");
+            Verify("play");
+            SessionState.SetString(Key, "stopped");
+            EditorApplication.ExitPlaymode();
+            Resume();
+            return true;
+        }
+        if (stage == "stopped")
+        {
+            if (EditorApplication.isPlaying) throw new Exception("Did not leave play");
+            Verify("stop");
+            return false;
+        }
+        if (stage == "reloaded") Verify("reload");
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Input/Avatar.unity");
+        var avatar = scene.GetRootGameObjects().Single().GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>();
+        void Render()
+        {
+            var result = (Texture2D[])type.GetMethod("Render").Invoke(null, new object[] { avatar,
+                com.hhotatea.avatar_pose_library.editor.DynamicVariables.Settings.cameraBoth,
+                new[] { AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/Input/Pose0.anim") }, null, false });
+            SessionState.SetInt("previewId", result[0].GetInstanceID());
+            if (Bytes() == 0 || scene.isDirty) throw new Exception("Invalid preview or dirty source");
+        }
+        Render();
+        if (stage == "lifecycle")
+        {
+            var other = UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+                UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Additive);
+            UnityEngine.SceneManagement.SceneManager.SetActiveScene(other);
+            Verify("scene");
+            UnityEditor.SceneManagement.EditorSceneManager.CloseScene(other, true);
+            Render();
+            SessionState.SetString(Key, "reloaded");
+            EditorUtility.RequestScriptReload();
+        }
+        else
+        {
+            SessionState.SetString(Key, "playing");
+            EditorApplication.EnterPlaymode();
+        }
+        return true;
     }
 
     static void Finish()

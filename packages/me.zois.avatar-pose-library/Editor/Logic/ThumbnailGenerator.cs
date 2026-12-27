@@ -25,9 +25,38 @@ namespace com.hhotatea.avatar_pose_library.logic
         private Camera camera;
         private RenderTexture renderTexture;
 
-        public ThumbnailGenerator(GameObject contextObject)
+        private readonly ShapeLinks links;
+        private readonly List<Action> restore = new();
+
+        public ThumbnailGenerator(GameObject contextObject, int size = 0, ShapeLinks links = null)
         {
-            var descriptor = contextObject.GetComponentInParent<VRCAvatarDescriptor>();
+            this.links = links;
+            foreach (var t in contextObject.GetComponentsInChildren<Transform>(true))
+            {
+                var p = t.localPosition;
+                var r = t.localRotation;
+                var scale = t.localScale;
+                bool active = t.gameObject.activeSelf;
+                restore.Add(() => {
+                    t.SetLocalPositionAndRotation(p, r);
+                    t.localScale = scale;
+                    t.gameObject.SetActive(active);
+                });
+            }
+            foreach (var renderer in contextObject.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = renderer.sharedMaterials;
+                bool enabled = renderer.enabled;
+                restore.Add(() => { renderer.enabled = enabled; renderer.sharedMaterials = materials; });
+                if (renderer is SkinnedMeshRenderer skin && skin.sharedMesh)
+                    for (int i = 0; i < skin.sharedMesh.blendShapeCount; i++)
+                    {
+                        int index = i;
+                        float value = skin.GetBlendShapeWeight(i);
+                        restore.Add(() => skin.SetBlendShapeWeight(index, value));
+                    }
+            }
+            var descriptor = contextObject.GetComponentInParent<VRCAvatarDescriptor>(true);
             if (!descriptor)
             {
                 Debug.LogWarning("VRCAvatarDescriptor が見つかりません。");
@@ -58,8 +87,11 @@ namespace com.hhotatea.avatar_pose_library.logic
 
             // カメラ生成
             cameraGO = new GameObject("ThumbnailCamera");
-            // cameraGO.hideFlags = HideFlags.HideAndDontSave;
+            cameraGO.hideFlags = HideFlags.HideAndDontSave;
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(cameraGO, avatarGO.scene);
             camera = cameraGO.AddComponent<Camera>();
+            camera.enabled = false;
+            camera.scene = avatarGO.scene;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Color.clear;
             camera.cullingMask = 1 << DynamicVariables.Settings.thumbnailLayer;
@@ -70,7 +102,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             ApplyCameraPos(cameraSettings);
 
             // RenderTexture
-            renderTexture = new RenderTexture(DynamicVariables.Settings.texSize, DynamicVariables.Settings.texSize, 24);
+            if (size == 0) size = DynamicVariables.Settings.texSize;
+            renderTexture = new RenderTexture(size, size, 24);
             camera.targetTexture = renderTexture;
             avatarGO.SetActive(false);
         }
@@ -85,6 +118,8 @@ namespace com.hhotatea.avatar_pose_library.logic
                 return null;
             }
 
+            if (AnimationMode.InAnimationMode()) throw new InvalidOperationException("Animation Mode is already active.");
+            foreach (var reset in restore) reset();
             avatarGO.SetActive(true);
             try
             {
@@ -110,13 +145,15 @@ namespace com.hhotatea.avatar_pose_library.logic
 
                 // 頭にカメラを合わせる
                 ApplyCameraPos(cameraSettings);
+                links?.Apply();
                 camera.Render();
 
                 var currentActiveRT = RenderTexture.active;
+                Texture2D texture = null;
                 try
                 {
                     RenderTexture.active = renderTexture;
-                    var texture = new Texture2D(
+                    texture = new Texture2D(
                         renderTexture.width,
                         renderTexture.height,
                         TextureFormat.RGBA32,
@@ -124,6 +161,11 @@ namespace com.hhotatea.avatar_pose_library.logic
                     texture.ReadPixels(new Rect(0, 0, renderTexture.width, renderTexture.height), 0, 0);
                     texture.Apply();
                     return texture;
+                }
+                catch
+                {
+                    if (texture) Object.DestroyImmediate(texture);
+                    throw;
                 }
                 finally
                 {
@@ -136,19 +178,20 @@ namespace com.hhotatea.avatar_pose_library.logic
                 {
                     AnimationMode.StopAnimationMode();
                 }
+                foreach (var reset in restore) reset();
                 avatarGO.SetActive(false);
             }
         }
 
         void ApplyCameraPos(CameraSettings cameraSettings)
         {
-            if (!headTransform) return;
+
             var aPos = avatarGO.transform.position;
-            var hPos = headTransform.position;
+            var hPos = headTransform ? headTransform.position : aPos + Vector3.up * AvatarHeight;
 
             var distance = AvatarHeight / (2f * Mathf.Tan(cameraSettings.fieldOfView * 0.5f * Mathf.Deg2Rad));
             distance = distance * cameraSettings.cameraDistance;
-            var headFoward = headTransform.rotation * headInverse * Vector3.forward;
+            var headFoward = headTransform ? headTransform.rotation * headInverse * Vector3.forward : Vector3.forward;
             var center = Vector3.Lerp(aPos, hPos, cameraSettings.posAvatarToHead);
             var target = Vector3.Lerp(aPos, hPos, cameraSettings.posAvatarToHead);
 
@@ -187,6 +230,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             if (renderTexture != null)
             {
                 renderTexture.Release();
+                Object.DestroyImmediate(renderTexture);
                 renderTexture = null;
             }
 

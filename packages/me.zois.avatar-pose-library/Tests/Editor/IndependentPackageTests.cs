@@ -36,15 +36,15 @@ namespace Gcnwm.Tests
                 Assert.AreEqual(clip, group.poses[0].animationClip);
                 var preview = import.Assembly.GetType("Gcnwm.AplFolderImport.GroupPreview", true);
                 preview.GetMethod("RenderGroup", flags).Invoke(null, new object[] {
-                    root.GetComponent<VRCAvatarDescriptor>(), library.data, group, frames });
+                    root.GetComponent<VRCAvatarDescriptor>(), library.data, group, frames, 0 });
                 Assert.AreEqual(1, frames.Count);
-                Assert.AreEqual(64, frames[0].Item2.width);
+                Assert.AreEqual(256, frames[0].Item2.width);
                 Assert.IsTrue(library);
             }
             finally
             {
                 EditorUtility.ClearProgressBar();
-                foreach (var frame in frames) Object.DestroyImmediate(frame.Item2);
+                PreviewService.Clear();
                 Object.DestroyImmediate(root);
                 AssetDatabase.DeleteAsset(folder);
             }

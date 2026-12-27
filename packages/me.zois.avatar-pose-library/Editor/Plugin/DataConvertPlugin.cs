@@ -25,10 +25,12 @@ namespace com.hhotatea.avatar_pose_library.editor
                 .BeforePlugin("nadena.dev.modular-avatar")
                 .Run("AvatarPose: Data Converting...", ctx =>
                 {
+                    if (PreviewService.IsPreview(ctx.AvatarRootObject)) return;
                     var settings = ctx.AvatarRootObject
                         .GetComponentsInChildren<AvatarPoseLibrary>()
                         .Where(setting => setting.data != null)
                         .ToArray();
+                    if (settings.Length > 0) ctx.GetState<ShapeLinks>().Read(ctx.AvatarRootObject);
                     if (settings.Any(setting => setting.data.debugForceBuildError))
                     {
                         throw new InvalidOperationException(

@@ -19,6 +19,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 .BeforePlugin("com.anatawa12.avatar-optimizer")
                 .Run("AvatarPose: Replace thumbnail...", ctx =>
                 {
+                    if (PreviewService.TakeSnapshot(ctx.AvatarRootObject)) return;
                     var settings = ctx.AvatarRootObject.GetComponentsInChildren<AvatarPoseLibrary>();
                     foreach (var setting in settings)
                     {
@@ -26,7 +27,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         if (data != null)
                         {
                             var cameraSettings = DynamicVariables.GetCameraSettings(data);
-                            using (var capture = new ThumbnailGenerator(ctx.AvatarRootObject))
+                            using (var capture = new ThumbnailGenerator(ctx.AvatarRootObject, links: ctx.GetState<ShapeLinks>()))
                             {
                                 if (data.categories != null)
                                 {
