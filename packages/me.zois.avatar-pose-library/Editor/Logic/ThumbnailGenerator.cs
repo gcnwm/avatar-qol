@@ -112,6 +112,13 @@ namespace com.hhotatea.avatar_pose_library.logic
                 set.Add(prefix + ".z");
                 set.Add(prefix + ".w");
             }
+            foreach (var side in new[] { "LeftHand", "RightHand" })
+                foreach (var finger in new[] { "Thumb", "Index", "Middle", "Ring", "Little" })
+                {
+                    set.Add($"{side}.{finger}.Spread");
+                    for (int joint = 1; joint <= 3; joint++)
+                        set.Add($"{side}.{finger}.{joint} Stretched");
+                }
             return set;
         }
 
@@ -130,6 +137,7 @@ namespace com.hhotatea.avatar_pose_library.logic
         private bool dirtyRenderers;
         private bool dirtyBlendShapes;
 
+        readonly List<SkinnedMeshRenderer> forced = new();
         private bool inBatch;
         private bool hasLinks;
         private bool dirtyState;
@@ -401,6 +409,21 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
 
             inBatch = true;
+            try
+            {
+                // Multiple camera renders share a Unity frame. Refresh skinning for every pose.
+                foreach (var skin in avatarGO.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    if (!skin.forceMatrixRecalculationPerRender)
+                    {
+                        forced.Add(skin);
+                        skin.forceMatrixRecalculationPerRender = true;
+                    }
+            }
+            catch
+            {
+                EndBatch();
+                throw;
+            }
         }
 
         internal void EndBatch()
@@ -432,6 +455,9 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
             finally
             {
+                foreach(var skin in forced)
+                    if(skin) skin.forceMatrixRecalculationPerRender = false;
+                forced.Clear();
                 inBatch = false;
                 usePlayableGraph = false;
                 dirtyState = false;
