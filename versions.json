@@ -1,1 +1,27 @@
-{}
+{
+  "me.zois.avatar-pose-library": {
+    "2.0.0": {
+      "name": "me.zois.avatar-pose-library",
+      "displayName": "APL Next",
+      "version": "2.0.0",
+      "unity": "2022.3",
+      "description": "Build pose menus and preview pose groups for VRChat avatars.",
+      "author": {
+        "name": "zois"
+      },
+      "license": "MIT",
+      "documentationUrl": "https://vpm.zois.me/docs/avatar-pose-library/",
+      "changelogUrl": "https://vpm.zois.me/docs/avatar-pose-library/changelog/",
+      "legacyPackages": [
+        "com.hhotatea.avatar-pose-library"
+      ],
+      "vpmDependencies": {
+        "com.vrchat.avatars": ">=3.10.7 <4.0.0",
+        "nadena.dev.ndmf": ">=1.15.4 <2.0.0",
+        "nadena.dev.modular-avatar": ">=1.20.1 <2.0.0"
+      },
+      "url": "https://github.com/gcnwm/avatar-qol/releases/download/avatar-pose-library-v2.0.0/me.zois.avatar-pose-library-2.0.0.zip",
+      "zipSHA256": "f78948623f5602986312535a1d4b16f67eb18d9c9e5d03938fc7b1d59a0c4a51"
+    }
+  }
+}
