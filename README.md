@@ -21,7 +21,7 @@ $project = Read-Host 'Full path to the Unity project copy'
 ./tools/migration/Snapshot.ps1 -Project $project
 ~~~
 
-1. If you see "不能升级" (cannot upgrade), resolve hard dependencies or duplicate scripts first. For "需要先处理" (action required first), check each listed version, script, and assembly one by one. Duplicate scripts can prevent Unity from compiling and block in-package prompts from running. Back up first, then remove manually imported script copies and their meta files while keeping your own scenes and prefabs. Run the check again before continuing.
+1. If you see "Cannot upgrade", resolve hard dependencies or duplicate scripts first. For "Action required", check each listed version, script, and assembly one by one. Duplicate scripts can prevent Unity from compiling and block in-package prompts from running. Back up first, then remove manually imported script copies and their meta files while keeping your own scenes and prefabs. Run the check again before continuing.
 2. Note the backup ID. The .apl-backups directory inside the project contains full copies of Assets, Packages, and ProjectSettings along with a SHA-256 manifest. Reserve enough disk space for multiple copies of the project, save an offline copy separately, and do not commit or distribute it. Keep external dependencies separately. The tool stops if it encounters directory links.
 3. Register this package locally, then install it. Wait for vrc-get to list the official package to be removed. Cancel if the list does not match or if other removals appear.
 
