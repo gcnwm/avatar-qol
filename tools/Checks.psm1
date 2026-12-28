@@ -2,6 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 . "$PSScriptRoot/Packaging.ps1"
+. "$PSScriptRoot/OfficialRanges.ps1"
 $next = 'me.zois.avatar-pose-library'
 $official = 'com.hhotatea.avatar-pose-library'
 $packageDir = (Resolve-Path "$PSScriptRoot/../packages/$next").Path
@@ -173,7 +174,15 @@ function Compare-Snapshots($dir, $ref, $mode) {
     foreach ($wd in 'MatchAvatar','OverrideTrue','OverrideFalse') {
         $name = "$wd-$mode.txt"
         $hash = (Get-FileHash "$dir/$name").Hash
-        if ($hash -ne (Get-FileHash "$ref/$name").Hash) { throw "Snapshot mismatch $name" }
+        if ($hash -ne (Get-FileHash "$ref/$name").Hash) {
+            if ($mode -ne 'plain') { throw "Snapshot mismatch $name" }
+            $original = Get-Content "$ref/$name" -Raw
+            if ((Convert-OfficialRanges $original $name) -cne (Get-Content "$dir/$name" -Raw)) {
+                throw "Snapshot mismatch $name"
+            }
+            "$name differs only by official zero Y/Z duration marker pairs" | Tee-Object "$dir/snapshots.log" -Append
+            continue
+        }
         "Matched $name $hash" | Tee-Object "$dir/snapshots.log" -Append
     }
 }

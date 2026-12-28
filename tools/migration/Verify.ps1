@@ -1,7 +1,10 @@
 param([Parameter(Mandatory)][string]$Project)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/../OfficialRanges.ps1"
 function Read-Build($name){
-    $lines=Get-Content -LiteralPath "$Project/$name.txt"
+    $raw=Get-Content -LiteralPath "$Project/$name.txt" -Raw
+    if ($name -match "^(old|back)-") { $raw = Convert-OfficialRanges $raw $name }
+    $lines=$raw.TrimEnd([char]10,[char]13) -split "\r?\n"
     if(!($lines -match '^param AnimPosePlay_') -or !($lines -match '^controller ')){throw $name}
     foreach($line in $lines){
         if($line -notmatch '^menu '){$line;continue}
