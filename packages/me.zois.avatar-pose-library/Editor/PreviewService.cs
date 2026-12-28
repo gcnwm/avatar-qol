@@ -214,9 +214,60 @@ namespace com.hhotatea.avatar_pose_library.editor
             return total;
         }
 
+        static Hash128 lighting;
+        static Hash128 SceneLighting(Scene destination = default)
+        {
+            var hash = new Hash128();
+            hash.Append((int)RenderSettings.ambientMode);
+            hash.Append(RenderSettings.ambientIntensity);
+            hash.Append(RenderSettings.reflectionIntensity);
+            void Asset(Object value)
+            {
+                hash.Append(value ? value.GetInstanceID() : 0);
+                if (value) hash.Append(EditorUtility.GetDirtyCount(value));
+            }
+            Asset(RenderSettings.customReflectionTexture);
+            Asset(RenderSettings.skybox);
+            Asset(LightmapSettings.lightProbes);
+            var sky = RenderSettings.ambientSkyColor;
+            var ground = RenderSettings.ambientGroundColor;
+            var equator = RenderSettings.ambientEquatorColor;
+            hash.Append(ref sky);
+            hash.Append(ref ground);
+            hash.Append(ref equator);
+            var ambient = RenderSettings.ambientProbe;
+            hash.Append(ref ambient);
+            var background = RenderSettings.ambientLight;
+            hash.Append(ref background);
+            void Include<T>(T source) where T : Behaviour
+            {
+                if (!source.isActiveAndEnabled || EditorSceneManager.IsPreviewScene(source.gameObject.scene)) return;
+                var transform = source.transform;
+                var matrix = transform.localToWorldMatrix;
+                hash.Append(ref matrix);
+                hash.Append(EditorJsonUtility.ToJson(source));
+                if (!destination.IsValid()) return;
+                var go = EditorUtility.CreateGameObjectWithHideFlags("APL Lighting", HideFlags.HideAndDontSave);
+                SceneManager.MoveGameObjectToScene(go,destination);
+                go.transform.SetPositionAndRotation(transform.position, transform.rotation);
+                go.transform.localScale = transform.lossyScale;
+                go.layer = source.gameObject.layer;
+                EditorUtility.CopySerialized(source,go.AddComponent<T>());
+            }
+            foreach (var light in Object.FindObjectsOfType<Light>()) Include(light);
+            foreach (var probe in Object.FindObjectsOfType<ReflectionProbe>()) Include(probe);
+            return hash;
+        }
+
+        static double nextLightingCheck;
         static void Maintain()
         {
             if (busy) return;
+            if (owner && cache.Count > 0 && EditorApplication.timeSinceStartup >= nextLightingCheck)
+            {
+                nextLightingCheck = EditorApplication.timeSinceStartup + .25;
+                if (SceneLighting() != lighting) Reset();
+            }
             if (!owner && (cache.Count > 0 || template)) Reset();
             else if (scene.IsValid())
             {
@@ -728,6 +779,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             var watch = Stopwatch.StartNew();
             lastBakeMayHaveImportedAssets = false;
             scene = EditorSceneManager.NewPreviewScene();
+            SceneLighting(scene);
             var host = EditorUtility.CreateGameObjectWithHideFlags("APL Preview", HideFlags.HideAndDontSave);
             SceneManager.MoveGameObjectToScene(host, scene);
 
@@ -1106,7 +1158,9 @@ namespace com.hhotatea.avatar_pose_library.editor
             try
             {
                 var next = Fingerprint(avatar.gameObject);
-                if (refresh || next != fingerprint) Reset();
+                var currentLighting = SceneLighting();
+                if (refresh || next != fingerprint || currentLighting != lighting) Reset();
+                lighting = currentLighting;
                 fingerprint = next;
                 owner = avatar.gameObject;
                 var output = new Frame[clips.Count];
