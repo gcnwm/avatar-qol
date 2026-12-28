@@ -1,7 +1,7 @@
 {
   "name": "me.zois.avatar-pose-library",
   "displayName": "APL Next",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "unity": "2022.3",
   "description": "Build pose menus and preview pose groups for VRChat avatars.",
   "author": { "name": "zois" },
