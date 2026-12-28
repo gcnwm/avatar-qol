@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using com.hhotatea.avatar_pose_library.editor;
+using com.hhotatea.avatar_pose_library.model;
 using UnityEngine;
 using UnityEditor;
 using AnimationClip = UnityEngine.AnimationClip;
@@ -1139,6 +1140,15 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
 
             return false;
+        }
+
+        /// <summary>All clips that Reset has to undo. Main clips come first to keep the curve order.</summary>
+        internal static AnimationClip[] ResetSources(AvatarPoseData data)
+        {
+            var poses = data.categories.SelectMany(category => category.poses).ToArray();
+            return poses.Select(pose => pose.animationClip)
+                .Concat(poses.SelectMany(pose => new[] { pose.beforeAnimationClip, pose.afterAnimationClip }))
+                .ToArray();
         }
 
         public static AnimationClip ResetAnimation(GameObject root, AnimationClip[] anims)

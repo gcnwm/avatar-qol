@@ -1157,6 +1157,11 @@ namespace com.hhotatea.avatar_pose_library.logic
             string faceParam = $"{ConstVariables.FaceParamPrefix}_{guid}";
             var flagParams = BuildFlagParams(guid);
 
+            // OnPlay turns off when After starts, before Reset. With After clips, keep the FX layer
+            // on until it is back in Default. Other libraries keep the official 1.2.44 timing.
+            bool holdFxLayer = data.enableFxAnimator &&
+                data.categories.Any(category => category.poses.Any(pose => pose.afterAnimationClip));
+
             // 1. Param layer (ModularAvatarMergeAnimator promotes the first layer's weight to 1f on merge)
             {
                 var sm = new VirtualStateMachineDraft(cloneCtx, poseCount * 2 + allParameters.Count + 8);
@@ -1347,15 +1352,20 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 var sm = new VirtualStateMachineDraft(cloneCtx, poseCount + 8);
                 var defaultState = sm.AddState("Default", writeDefault, noneMotion);
+                if (holdFxLayer)
+                {
+                    defaultState.AddParameterDriver().parameters.Add(new VRC_AvatarParameterDriver.Parameter
+                    {
+                        type = VRC_AvatarParameterDriver.ChangeType.Set,
+                        name = faceParam,
+                        value = 0f,
+                    });
+                }
 
                 VirtualMotion resetMotion = frameMotion;
                 if (data.enableAutoResetAnim && avatarRoot != null)
                 {
-                    var anims = data.categories
-                        .SelectMany(category => category.poses)
-                        .Select(pose => pose.animationClip)
-                        .ToArray();
-                    var resetClip = MotionBuilder.ResetAnimation(avatarRoot, anims, clipCache);
+                    var resetClip = MotionBuilder.ResetAnimation(avatarRoot, MotionBuilder.ResetSources(data), clipCache);
                     resetMotion = WrapTransientClip(freshClipCloneCtx, resetClip);
                 }
 
@@ -1504,7 +1514,7 @@ namespace com.hhotatea.avatar_pose_library.logic
 
             // Face layer controls layer index 1 of fxAnimator (AnimPoseFx if enabled, else AnimPoseBase).
             int faceTargetVirtualLayerIndex = layers.Count > 1 ? layers[1].VirtualLayerIndex : -1;
-            layers.Add(BuildTrackingLayer(cloneCtx, data, writeDefault, noneMotion, TrackingType.Face, faceParam, guid, true, 0f, faceTargetVirtualLayerIndex));
+            layers.Add(BuildTrackingLayer(cloneCtx, data, writeDefault, noneMotion, TrackingType.Face, faceParam, guid, true, 0f, faceTargetVirtualLayerIndex, !holdFxLayer));
             layers.Add(BuildTrackingLayer(cloneCtx, data, writeDefault, noneMotion, TrackingType.Mirror, mirrorParam, guid, false, 0f));
             layers.Add(BuildResetLayer(cloneCtx, data, writeDefault, resetParam, allParameters, frameMotion));
 
@@ -1526,7 +1536,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             string guid,
             bool isActive,
             float defaultWeight,
-            int faceTargetVirtualLayerIndex = -1)
+            int faceTargetVirtualLayerIndex = -1,
+            bool offWithPlay = true)
         {
             var sm = new VirtualStateMachineDraft(cloneCtx, 3);
             var offIdleState = sm.AddState("OffIdle", writeDefault, noneMotion);
@@ -1625,13 +1636,16 @@ namespace com.hhotatea.avatar_pose_library.logic
 
             if (isActive)
             {
-                var secondOff = onConState.DuplicateTransition(fromOnToOff);
                 string playParam = $"{ConstVariables.OnPlayParamPrefix}_{guid}";
                 fromOffToOn.Conditions = ImmutableList.Create(
                     new AnimatorCondition { mode = AnimatorConditionMode.If, parameter = param },
                     new AnimatorCondition { mode = AnimatorConditionMode.If, parameter = playParam });
                 fromOnToOff.Conditions = ImmutableList.Create(new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = param });
-                secondOff.Conditions = ImmutableList.Create(new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = playParam });
+                if (offWithPlay)
+                {
+                    var secondOff = onConState.DuplicateTransition(fromOnToOff);
+                    secondOff.Conditions = ImmutableList.Create(new AnimatorCondition { mode = AnimatorConditionMode.IfNot, parameter = playParam });
+                }
             }
 
             onConState.CreateLoopTransition(dummyParam, true);

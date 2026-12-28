@@ -112,6 +112,35 @@ namespace Zois.AvatarPoseLibrary.Tests
             Assert.AreEqual(swapped, Swap(BuildFixture.Motion(Build(), "Pose_1")));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ResetRestoresValuesOfAllClips(bool before)
+        {
+            pose.animationClip = Clip("Main", "Smile", 50f, false);
+            var extra = Clip("Extra", "Extra", 80f, true);
+            if (before) pose.beforeAnimationClip = extra;
+            else pose.afterAnimationClip = extra;
+            string parameter = AvatarPoseData.Combine(new[] { data }).Single().categories[0].poses[0].Parameter;
+
+            var avatar = Build();
+            var skin = avatar.transform.Find("Face").GetComponent<SkinnedMeshRenderer>();
+            var player = new FxPlayer(avatar);
+            player.Run(10);
+            player.Set(parameter, 1);
+            player.Run(180);
+            Assert.AreEqual(50f, skin.GetBlendShapeWeight(0), 1e-2f, "main clip must play");
+
+            float peak = 0f;
+            player.Set(parameter, 0);
+            player.Run(300, () => peak = Mathf.Max(peak, skin.GetBlendShapeWeight(1)));
+            if (!before) Assert.AreEqual(80f, peak, 1e-2f, "the After clip must play");
+            Assert.AreEqual("Default", player.PoseState);
+            Assert.AreEqual(0f, player.PoseLayerWeight, "the FX layer must turn off");
+            Assert.AreEqual(10f, skin.GetBlendShapeWeight(0), 1e-2f, "main clip");
+            Assert.AreEqual(10f, skin.GetBlendShapeWeight(1), 1e-2f, "extra clip");
+            Assert.AreEqual(original, skin.sharedMaterial);
+        }
+
         static Object Swap(AnimationClip clip) =>
             AnimationUtility.GetObjectReferenceCurve(clip, Slot)?.FirstOrDefault().value;
 
