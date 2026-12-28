@@ -89,7 +89,16 @@ On a synthetic humanoid avatar in Unity 2022.3.22f1, when tested individually wi
 
 In testing with Av3Emulator 3.5.2, when GoGo Loco 1.8.6 and APL are enabled at the same time, the arms follow APL and locomotion stays locked. Tracking and locomotion return once both are turned off. It is recommended to turn off the current pose before switching systems. For VRCFury, only builds with it installed were checked; specific features are not verified.
 
-On the synthetic avatar, generating 10, 85, 500, and 1000 previews for the first time takes about 0.43, 0.83, 2.74, and 5.06 seconds in the base environment, and about 0.80, 1.14, 3.14, and 5.54 seconds with AAO 1.9.26 installed. Actual time depends on the avatar and plugins. During preview generation, a dedicated temporary asset directory is created; after an unexpected exit, the next startup verifies the directory name and GUID before cleaning up matching directories.
+Median times on a synthetic humanoid avatar without AAO, in milliseconds. Each size was measured in three separate Unity sessions. The build includes NDMF processing and excludes SDK upload. Actual times depend on the avatar and plugins.
+
+| Poses | First preview | Build |
+| ---: | ---: | ---: |
+| 50 | 86 | 584 |
+| 100 | 121 | 771 |
+| 200 | 192 | 1,071 |
+| 500 | 359 | 2,079 |
+
+After an unexpected exit, APL Next checks the name and GUID of any temporary preview directory before removing it on startup.
 Known limitations: actual audio playback, playback speed multiplier, specific VRCFury features, and Quest builds are not verified.
 
 ## Logs and diagnostics

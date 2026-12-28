@@ -34,6 +34,17 @@ Daily runs do not execute the full suite.
 
 Benchmark with 50, 100, 200, and 500 poses. Measure the baseline before making changes, using the same machine and the same set of projects, and take the median across multiple runs. Keep only changes that are measurably faster and produce identical comparison results.
 
+Median times on a synthetic humanoid avatar without AAO, in milliseconds. Each size was measured in three separate Unity sessions. The build includes NDMF processing and excludes SDK upload. Actual times depend on the avatar and plugins.
+
+| Poses | First preview | Build |
+| ---: | ---: | ---: |
+| 50 | 86 | 584 |
+| 100 | 121 | 771 |
+| 200 | 192 | 1,071 |
+| 500 | 359 | 2,079 |
+
+Run "Timing -Sizes 50,100,200,500" with tools/check.ps1. Measure.cs renders distinct muscle clips in batches of up to 128, clears the preview cache, then times the build in the same process. Exclude editor startup. Compare the seven dressed cases as well as the six original snapshots. Keep the raw files and review delta-*.txt for the menu and duration-marker differences.
+
 ## How to report results
 
 - State clearly which tier was run, the pass count, and what was not verified.
