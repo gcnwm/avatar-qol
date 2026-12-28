@@ -130,6 +130,11 @@ namespace com.hhotatea.avatar_pose_library.editor
             return true;
         }
 
+        internal CacheModel LoadRawAsset()
+        {
+            return IsCacheValid() ? cacheAsset : null;
+        }
+
         public CacheModel LoadAsset()
         {
             if (!IsCacheValid())

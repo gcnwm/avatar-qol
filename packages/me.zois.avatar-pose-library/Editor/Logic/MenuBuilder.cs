@@ -8,6 +8,202 @@ namespace com.hhotatea.avatar_pose_library.logic
 {
     public static class MenuBuilder
     {
+        internal static bool CanBuildDirectMenuAsset(AvatarPoseData poseLibrary)
+        {
+            if (poseLibrary.settings != null) return false;
+            if (poseLibrary.categories != null)
+            {
+                for (int i = 0; i < poseLibrary.categories.Count; i++)
+                {
+                    var cat = poseLibrary.categories[i];
+                    if (cat == null) continue;
+                    if (cat.target != null) return false;
+                    if (cat.poses != null)
+                    {
+                        for (int j = 0; j < cat.poses.Count; j++)
+                        {
+                            var p = cat.poses[j];
+                            if (p != null && p.target != null) return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        internal static VRCExpressionsMenu BuildPoseMenuAsset(AvatarPoseData poseLibrary)
+        {
+            var wrapper = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
+            wrapper.name = poseLibrary.name;
+
+            var rootMenu = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
+            rootMenu.name = poseLibrary.name;
+
+            wrapper.controls.Add(new VRCExpressionsMenu.Control
+            {
+                name = poseLibrary.name,
+                icon = LegacyIcon.Display(poseLibrary.thumbnail),
+                type = VRCExpressionsMenu.Control.ControlType.SubMenu,
+                value = 1f,
+                parameter = new VRCExpressionsMenu.Control.Parameter { name = "" },
+                subMenu = rootMenu,
+            });
+
+            var menuDefs = DynamicVariables.Settings.Menu;
+            string lang = poseLibrary.menuLanguage;
+
+            if (poseLibrary.enableHeightParam ||
+                poseLibrary.enableSpeedParam ||
+                poseLibrary.enableMirrorParam ||
+                poseLibrary.enablePoseSpace ||
+                poseLibrary.enableTrackingParam)
+            {
+                var settingsMenu = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
+                string settingsName = AplText.Menu(lang, "Menusetting", menuDefs.setting.title);
+                settingsMenu.name = settingsName;
+                rootMenu.controls.Add(new VRCExpressionsMenu.Control
+                {
+                    name = settingsName,
+                    icon = menuDefs.setting.thumbnail,
+                    type = VRCExpressionsMenu.Control.ControlType.SubMenu,
+                    value = 1f,
+                    parameter = new VRCExpressionsMenu.Control.Parameter { name = "" },
+                    subMenu = settingsMenu,
+                });
+                PopulateSettingsMenuAsset(settingsMenu, poseLibrary);
+            }
+            else
+            {
+                AddToggleControl(
+                    rootMenu,
+                    AplText.Menu(lang, "Menureset", menuDefs.reset.title),
+                    menuDefs.reset.thumbnail,
+                    $"{ConstVariables.ResetParamPrefix}_{poseLibrary.Guid}");
+            }
+
+            string defaultPoseTitle = AplText.Menu(lang, "MenuPose", menuDefs.pose.title);
+            foreach (var category in poseLibrary.categories)
+            {
+                var folderMenu = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
+                folderMenu.name = category.name;
+                rootMenu.controls.Add(new VRCExpressionsMenu.Control
+                {
+                    name = category.name,
+                    icon = LegacyIcon.Display(category.thumbnail),
+                    type = VRCExpressionsMenu.Control.ControlType.SubMenu,
+                    value = 1f,
+                    parameter = new VRCExpressionsMenu.Control.Parameter { name = "" },
+                    subMenu = folderMenu,
+                });
+
+                var poses = category.poses;
+                if (poses != null)
+                {
+                    folderMenu.controls.Capacity = poses.Count;
+                    for (int i = 0; i < poses.Count; i++)
+                    {
+                        var pose = poses[i];
+                        folderMenu.controls.Add(new VRCExpressionsMenu.Control
+                        {
+                            name = pose.GetDisplayName(defaultPoseTitle),
+                            icon = LegacyIcon.Display(pose.thumbnail),
+                            type = VRCExpressionsMenu.Control.ControlType.Toggle,
+                            parameter = new VRCExpressionsMenu.Control.Parameter { name = pose.Parameter },
+                            value = pose.Value,
+                        });
+                    }
+                }
+            }
+
+            return wrapper;
+        }
+
+        private static void PopulateSettingsMenuAsset(VRCExpressionsMenu menu, AvatarPoseData poseLibrary)
+        {
+            var menuDefs = DynamicVariables.Settings.Menu;
+            string lang = poseLibrary.menuLanguage;
+            string guid = poseLibrary.Guid;
+
+            AddToggleControl(menu, AplText.Menu(lang, "Menureset", menuDefs.reset.title), menuDefs.reset.thumbnail, $"{ConstVariables.ResetParamPrefix}_{guid}");
+
+            if (poseLibrary.enableHeightParam)
+            {
+                AddRadialControl(menu, AplText.Menu(lang, "Menuheight", menuDefs.height.title), menuDefs.height.thumbnail, $"{ConstVariables.HeightParamPrefix}_{guid}", $"{ConstVariables.HeightUpdateParamPrefix}_{guid}");
+            }
+            if (poseLibrary.enablePoseSpace)
+            {
+                AddToggleControl(menu, AplText.Menu(lang, "MenuposeSpace", menuDefs.poseSpace.title), menuDefs.poseSpace.thumbnail, $"{ConstVariables.PoseSpaceParamPrefix}_{guid}");
+            }
+            if (poseLibrary.enableSpeedParam)
+            {
+                AddRadialControl(menu, AplText.Menu(lang, "Menuspeed", menuDefs.speed.title), menuDefs.speed.thumbnail, $"{ConstVariables.SpeedParamPrefix}_{guid}");
+            }
+            if (poseLibrary.enableMirrorParam)
+            {
+                AddToggleControl(menu, AplText.Menu(lang, "Menumirror", menuDefs.mirror.title), menuDefs.mirror.thumbnail, $"{ConstVariables.MirrorParamPrefix}_{guid}");
+            }
+            if (poseLibrary.EnableAudioMode)
+            {
+                AddRadialControl(menu, AplText.Menu(lang, "Menuvolume", menuDefs.volume.title), menuDefs.volume.thumbnail, $"{ConstVariables.AudioParamPrefix}_{guid}");
+            }
+            if (poseLibrary.enableTrackingParam)
+            {
+                var trackingMenu = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
+                string trackingName = AplText.Menu(lang, "Menutracking", menuDefs.tracking.title);
+                trackingMenu.name = trackingName;
+                menu.controls.Add(new VRCExpressionsMenu.Control
+                {
+                    name = trackingName,
+                    icon = menuDefs.tracking.thumbnail,
+                    type = VRCExpressionsMenu.Control.ControlType.SubMenu,
+                    value = 1f,
+                    parameter = new VRCExpressionsMenu.Control.Parameter { name = "" },
+                    subMenu = trackingMenu,
+                });
+
+                if (poseLibrary.enableFxAnimator)
+                {
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menuface", menuDefs.face.title), menuDefs.face.thumbnail, $"{ConstVariables.FaceParamPrefix}_{guid}");
+                }
+                if (poseLibrary.enableLocomotionAnimator)
+                {
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menuhead", menuDefs.head.title), menuDefs.head.thumbnail, $"{ConstVariables.HeadParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menuarm", menuDefs.arm.title), menuDefs.arm.thumbnail, $"{ConstVariables.ArmParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menufinger", menuDefs.finger.title), menuDefs.finger.thumbnail, $"{ConstVariables.FingerParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menufoot", menuDefs.foot.title), menuDefs.foot.thumbnail, $"{ConstVariables.FootParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menulocomotion", menuDefs.locomotion.title), menuDefs.locomotion.thumbnail, $"{ConstVariables.BaseParamPrefix}_{guid}");
+                }
+            }
+        }
+
+        private static void AddToggleControl(VRCExpressionsMenu menu, string name, Texture2D icon, string parameterName)
+        {
+            menu.controls.Add(new VRCExpressionsMenu.Control
+            {
+                name = name,
+                icon = icon,
+                type = VRCExpressionsMenu.Control.ControlType.Toggle,
+                parameter = new VRCExpressionsMenu.Control.Parameter { name = parameterName },
+                value = 1f,
+            });
+        }
+
+        private static void AddRadialControl(VRCExpressionsMenu menu, string name, Texture2D icon, string subParameterName, string parameterName = "")
+        {
+            menu.controls.Add(new VRCExpressionsMenu.Control
+            {
+                name = name,
+                icon = icon,
+                type = VRCExpressionsMenu.Control.ControlType.RadialPuppet,
+                value = 1f,
+                parameter = new VRCExpressionsMenu.Control.Parameter { name = string.IsNullOrWhiteSpace(parameterName) ? "" : parameterName },
+                subParameters = new[]
+                {
+                    new VRCExpressionsMenu.Control.Parameter { name = subParameterName },
+                },
+            });
+        }
+
         public static GameObject BuildPoseMenu(AvatarPoseData poseLibrary)
         {
             var result = new GameObject(poseLibrary.name);

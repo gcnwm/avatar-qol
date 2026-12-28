@@ -286,7 +286,12 @@ namespace com.hhotatea.avatar_pose_library.model
             {
                 name = value.name;
                 thumbnail = value.thumbnail;
-                poses = value.poses?.Select(x => new LegacyPoseEntry(x)).ToList();
+                if (value.poses != null)
+                {
+                    int n = value.poses.Count;
+                    poses = new List<LegacyPoseEntry>(n);
+                    for (int i = 0; i < n; i++) poses.Add(new LegacyPoseEntry(value.poses[i]));
+                }
                 target = value.target;
             }
         }
@@ -317,7 +322,12 @@ namespace com.hhotatea.avatar_pose_library.model
             {
                 name = value.name;
                 thumbnail = value.thumbnail;
-                categories = value.categories?.Select(x => new LegacyPoseCategory(x)).ToList();
+                if (value.categories != null)
+                {
+                    int n = value.categories.Count;
+                    categories = new List<LegacyPoseCategory>(n);
+                    for (int i = 0; i < n; i++) categories.Add(new LegacyPoseCategory(value.categories[i]));
+                }
                 enableHeightParam = value.enableHeightParam;
                 enableSpeedParam = value.enableSpeedParam;
                 enableMirrorParam = value.enableMirrorParam;

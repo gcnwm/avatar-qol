@@ -39,6 +39,9 @@ namespace com.hhotatea.avatar_pose_library.editor
         int pressed=-1;
         readonly List<PoseEntry> visiblePoses=new();
         readonly HashSet<AnimationClip> deferred=new();
+        readonly HashSet<PoseEntry> pendingAutoPoses=new();
+        double autoCoalesceUntil;
+        const double AutoCoalesceWindowSeconds=0.05;
         Vector2 savedScroll;
         string lastQuery="";
         PoseCategory focus;
@@ -60,12 +63,78 @@ namespace com.hhotatea.avatar_pose_library.editor
             grid=EditorPrefs.GetBool(AplText.Pref+"grid",false);
             height=EditorPrefs.GetFloat(AplText.Pref+"height",354);
             Undo.undoRedoPerformed += ResetView;
+            var avatar = Library ? Library.GetComponentInParent<VRCAvatarDescriptor>(true) : null;
+            PreviewService.AttachInspector(this, avatar ? avatar.gameObject : null);
             Reindex();
         }
         void OnDisable()
         {
             Undo.undoRedoPerformed -= ResetView;
+            EditorApplication.update -= PumpCoalescedPreview;
+            pendingAutoPoses.Clear();
+            queued=false;
+            PreviewService.DetachInspector(this);
             version++;
+        }
+
+        internal void QueuePreview(IEnumerable<PoseEntry> poses)
+        {
+            if (poses == null) return;
+            bool added = false;
+            foreach (var p in poses)
+            {
+                if (p != null && p.animationClip && pendingAutoPoses.Add(p)) added = true;
+            }
+            if (!added && pendingAutoPoses.Count == 0) return;
+            autoCoalesceUntil = EditorApplication.timeSinceStartup + AutoCoalesceWindowSeconds;
+            if (!queued)
+            {
+                queued = true;
+                EditorApplication.update -= PumpCoalescedPreview;
+                EditorApplication.update += PumpCoalescedPreview;
+            }
+        }
+
+        internal void FlushPendingPreviews(bool progress = false)
+        {
+            EditorApplication.update -= PumpCoalescedPreview;
+            if (pendingAutoPoses.Count == 0)
+            {
+                queued = false;
+                return;
+            }
+            var batchPoses = pendingAutoPoses.ToArray();
+            pendingAutoPoses.Clear();
+            queued = false;
+            if (!this || !target) return;
+            if (AnimationMode.InAnimationMode() || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            AplLog.Begin(Library);
+            try
+            {
+                if (automatic || deferred.Count > 0) Generate(batchPoses, false, progress);
+            }
+            catch (OperationCanceledException) { notice = Strings.Cancelled; }
+            catch (Exception e)
+            {
+                automatic = false;
+                deferred.Clear();
+                AplLog.Failure(e, Library);
+                notice = e.Message;
+            }
+            Repaint();
+        }
+
+        void PumpCoalescedPreview()
+        {
+            if (!this || !target)
+            {
+                EditorApplication.update -= PumpCoalescedPreview;
+                pendingAutoPoses.Clear();
+                queued = false;
+                return;
+            }
+            if (EditorApplication.timeSinceStartup < autoCoalesceUntil) return;
+            FlushPendingPreviews(progress: true);
         }
         void ResetView()
         {
@@ -205,6 +274,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             if(plan.Added>0) focus=dest??plan.groups.First();
             pending=null;
             Reindex();
+            if(automatic && plan.Added>0) QueuePreview(plan.Entries);
         }
         internal void ShowDifferences() => differences=pending.Entries.Select(p=>"＋  "+Name(p))
             .Concat(pending.missing.Select(p=>AplText.Get("Keep",Name(p)))).ToArray();
@@ -434,10 +504,9 @@ namespace com.hhotatea.avatar_pose_library.editor
             if(dragging)
                 GUI.Box(new Rect(area.xMax-145,pointer.y>area.center.y?area.y+4:area.yMax-27,125,22),AplText.Get("AvatarPoseLibraryEditor1", selected.Count),EditorStyles.helpBox);
             if(input.rawType==EventType.MouseUp) {dragging=false;pressed=-1;}
-            if(todo.Count>0 && !queued && !AnimationMode.InAnimationMode() && !EditorApplication.isPlayingOrWillChangePlaymode)
+            if(todo.Count>0 && !AnimationMode.InAnimationMode() && !EditorApplication.isPlayingOrWillChangePlaymode)
             {
-                queued=true;
-                Later(()=>{try { if(automatic || deferred.Count>0) Generate(todo); } catch { automatic=false;deferred.Clear();throw; } finally {queued=false;}});
+                QueuePreview(todo);
             }
         }
 

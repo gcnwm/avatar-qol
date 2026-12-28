@@ -10,6 +10,11 @@ using System.Linq;
 
 namespace com.hhotatea.avatar_pose_library.logic
 {
+    internal sealed class CombinedPoseDataCache
+    {
+        public List<AvatarPoseData> CombinedData;
+    }
+
     // AvatarPoseLibrary のパラメータを提供するクラス
     [ParameterProviderFor(typeof(AvatarPoseLibrary))]
     public sealed class AvatarPoseLibraryParametersProvider : IParameterProvider
@@ -35,14 +40,14 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
 
             // データ抽出
-            var combinedData = AvatarPoseData.Combine(
-                _component.GetComponentMember()
-                    .Select(e => {
-                        var copy=new AvatarPoseData();
-                        UnityEditor.EditorJsonUtility.FromJsonOverwrite(UnityEditor.EditorJsonUtility.ToJson(e.data),copy);
-                        return copy;
-                    })
-                    .ToArray());
+            var combinedData = ctx?.GetState<CombinedPoseDataCache>()?.CombinedData;
+            if (combinedData == null)
+            {
+                combinedData = AvatarPoseData.Combine(
+                    _component.GetComponentMember()
+                        .Select(e => CloneShallowForParameters(e.data))
+                        .ToArray());
+            }
             if (combinedData.Count == 0)
             {
                 yield break;
@@ -74,6 +79,71 @@ namespace com.hhotatea.avatar_pose_library.logic
                 }
 
             }
+        }
+
+        private static AvatarPoseData CloneShallowForParameters(AvatarPoseData src)
+        {
+            if (src == null) return null;
+            var copy = new AvatarPoseData
+            {
+                name = src.name,
+                thumbnail = src.thumbnail,
+                enableHeightParam = src.enableHeightParam,
+                enableSpeedParam = src.enableSpeedParam,
+                enableMirrorParam = src.enableMirrorParam,
+                enableTrackingParam = src.enableTrackingParam,
+                enableDeepSync = src.enableDeepSync,
+                enablePoseSpace = src.enablePoseSpace,
+                enableUseCache = src.enableUseCache,
+                enableAutoResetAnim = src.enableAutoResetAnim,
+                enableLocomotionAnimator = src.enableLocomotionAnimator,
+                enableFxAnimator = src.enableFxAnimator,
+                suppressAdditiveAnimator = src.suppressAdditiveAnimator,
+                parameterOverride = src.parameterOverride,
+                menuLanguage = src.menuLanguage,
+                debugForceBuildError = src.debugForceBuildError,
+                target = src.target,
+                settings = src.settings,
+                writeDefaultType = src.writeDefaultType,
+                categories = new List<PoseCategory>(src.categories?.Count ?? 0),
+            };
+            if (src.categories != null)
+            {
+                for (int i = 0; i < src.categories.Count; i++)
+                {
+                    var cat = src.categories[i];
+                    if (cat == null) { copy.categories.Add(null); continue; }
+                    var catCopy = new PoseCategory
+                    {
+                        name = cat.name,
+                        thumbnail = cat.thumbnail,
+                        target = cat.target,
+                        poses = new List<PoseEntry>(cat.poses?.Count ?? 0),
+                    };
+                    if (cat.poses != null)
+                    {
+                        for (int j = 0; j < cat.poses.Count; j++)
+                        {
+                            var p = cat.poses[j];
+                            if (p == null) { catCopy.poses.Add(null); continue; }
+                            catCopy.poses.Add(new PoseEntry
+                            {
+                                name = p.name,
+                                autoThumbnail = p.autoThumbnail,
+                                thumbnail = p.thumbnail,
+                                beforeAnimationClip = p.beforeAnimationClip,
+                                afterAnimationClip = p.afterAnimationClip,
+                                animationClip = p.animationClip,
+                                audioClip = p.audioClip,
+                                target = p.target,
+                                tracking = p.tracking,
+                            });
+                        }
+                    }
+                    copy.categories.Add(catCopy);
+                }
+            }
+            return copy;
         }
     }
 }

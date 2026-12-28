@@ -1,10 +1,13 @@
 using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System;
+using System.Collections.Generic;
 using com.hhotatea.avatar_pose_library.logic;
 using nadena.dev.ndmf;
+using nadena.dev.ndmf.animator;
 using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.editor;
 using com.hhotatea.avatar_pose_library.model;
+using UnityEngine;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using Object = UnityEngine.Object;
 
@@ -19,10 +22,11 @@ namespace com.hhotatea.avatar_pose_library.editor
                 .AfterPlugin("nadena.dev.modular-avatar")
                 .BeforePlugin("jp.lilxyzw.ndmfmeshsimplifier.NDMF.NDMFPlugin")
                 .BeforePlugin("com.anatawa12.avatar-optimizer")
-                .Run(AplText.Get("AutoThumbnailPlugin1"), ctx =>
+                .WithCompatibleExtension(typeof(AnimatorServicesContext), seq => seq.Run(AplText.Get("AutoThumbnailPlugin1"), ctx =>
                 {
                     if (PreviewService.TakeSnapshot(ctx.AvatarRootObject)) return;
                     var settings = ctx.AvatarRootObject.GetComponentsInChildren<AvatarPoseLibrary>();
+                    Dictionary<(string param, int value), VRCExpressionsMenu.Control> menuIndex = null;
                     foreach (var setting in settings)
                     {
                         using var log = new AplLog.Scope(setting);
@@ -37,40 +41,54 @@ namespace com.hhotatea.avatar_pose_library.editor
                                 continue;
                             }
                             var cameraSettings = DynamicVariables.GetCameraSettings(data);
-                            using (var capture = new ThumbnailGenerator(ctx.AvatarRootObject, links: ctx.GetState<ShapeLinks>()))
+                            menuIndex ??= BuildMenuIndex(ctx.AvatarDescriptor.expressionsMenu);
+                            var batchPoses = new List<PoseEntry>();
+                            var batchClips = new List<UnityEngine.AnimationClip>();
+                            var batchControls = new List<VRCExpressionsMenu.Control>();
+
+                            if (data.categories != null)
                             {
-                                if (data.categories != null)
+                                foreach (var category in data.categories)
                                 {
-                                    foreach (var category in data.categories)
+                                    if (category?.poses == null) continue;
+                                    foreach (var pose in category.poses)
                                     {
-                                        if (category?.poses == null)
+                                        if (pose == null || !pose.autoThumbnail) continue;
+                                        if (pose.Parameter != null && menuIndex.TryGetValue((pose.Parameter, pose.Value), out var control))
                                         {
-                                            continue;
-                                        }
-
-                                        foreach (var pose in category.poses)
-                                        {
-                                            if (pose == null || !pose.autoThumbnail)
-                                            {
-                                                continue;
-                                            }
-
-                                            var control = SearchMenu(ctx.AvatarDescriptor.expressionsMenu, pose);
-                                            if (control != null)
-                                            {
-                                                try
-                                                {
-                                                    var icon = capture.Capture(pose.animationClip, cameraSettings);
-                                                    if (!icon) throw new InvalidOperationException(AplText.Get("AutoThumbnailPlugin3"));
-                                                    control.icon = icon;
-                                                }
-                                                catch (Exception error)
-                                                {
-                                                    AplLog.WarnException(AplText.Get("AutoThumbnailPlugin4", pose.name, ""), error, setting);
-                                                }
-                                            }
+                                            batchPoses.Add(pose);
+                                            batchClips.Add(pose.animationClip);
+                                            batchControls.Add(control);
                                         }
                                     }
+                                }
+                            }
+
+                            if (batchClips.Count > 0)
+                            {
+                                var clipCache = ctx.GetState<DataConvertPlugin.PendingVirtualAnimators>()?.ClipCache;
+                                using (var capture = new ThumbnailGenerator(ctx.AvatarRootObject, links: ctx.GetState<ShapeLinks>()))
+                                {
+                                    capture.CaptureBatchReadable(
+                                        batchClips,
+                                        cameraSettings,
+                                        (idx, icon) =>
+                                        {
+                                            if (!icon)
+                                            {
+                                                AplLog.WarnException(
+                                                    AplText.Get("AutoThumbnailPlugin4", batchPoses[idx].name, ""),
+                                                    new InvalidOperationException(AplText.Get("AutoThumbnailPlugin3")),
+                                                    setting);
+                                                return;
+                                            }
+                                            batchControls[idx].icon = icon;
+                                        },
+                                        (idx, error) =>
+                                        {
+                                            AplLog.WarnException(AplText.Get("AutoThumbnailPlugin4", batchPoses[idx].name, ""), error, setting);
+                                        },
+                                        clipCache);
                                 }
                             }
                         }
@@ -78,65 +96,47 @@ namespace com.hhotatea.avatar_pose_library.editor
                         if (timer != null) AplLog.Detail(AplText.Get("AutoThumbnailPlugin1")+" "+timer.Elapsed.TotalMilliseconds+"ms");
                         Object.DestroyImmediate(setting);
                     }
-                });
+                }));
         }
 
-        private static VRCExpressionsMenu.Control SearchMenu(VRCExpressionsMenu menu, PoseEntry pose)
+        private static Dictionary<(string param, int value), VRCExpressionsMenu.Control> BuildMenuIndex(VRCExpressionsMenu menu)
         {
-            if (menu?.controls == null)
-            {
-                return null;
-            }
+            var index = new Dictionary<(string param, int value), VRCExpressionsMenu.Control>();
+            if (menu?.controls == null) return index;
+            var visited = new HashSet<VRCExpressionsMenu>();
+            IndexMenu(menu, index, visited);
+            return index;
+        }
 
+        private static void IndexMenu(
+            VRCExpressionsMenu menu,
+            Dictionary<(string param, int value), VRCExpressionsMenu.Control> index,
+            HashSet<VRCExpressionsMenu> visited)
+        {
+            if (!menu || menu.controls == null || !visited.Add(menu)) return;
             foreach (var control in menu.controls)
             {
-                var match = SearchMenuRecursively(control, pose);
-                if (match != null)
+                if (control == null) continue;
+                switch (control.type)
                 {
-                    return match;
+                    case VRCExpressionsMenu.Control.ControlType.SubMenu:
+                        if (control.subMenu != null) IndexMenu(control.subMenu, index, visited);
+                        break;
+
+                    case VRCExpressionsMenu.Control.ControlType.Toggle:
+                        var name = control.parameter?.name;
+                        if (!string.IsNullOrEmpty(name))
+                        {
+                            int rounded = Mathf.RoundToInt(control.value);
+                            if (Math.Abs(control.value - rounded) < 0.01f)
+                            {
+                                var key = (name, rounded);
+                                if (!index.ContainsKey(key)) index.Add(key, control);
+                            }
+                        }
+                        break;
                 }
             }
-
-            return null;
-        }
-
-        private static VRCExpressionsMenu.Control SearchMenuRecursively(
-            VRCExpressionsMenu.Control control,
-            PoseEntry pose)
-        {
-            if (control == null)
-            {
-                return null;
-            }
-
-            switch (control.type)
-            {
-                case VRCExpressionsMenu.Control.ControlType.SubMenu:
-                    if (control.subMenu?.controls == null)
-                    {
-                        return null;
-                    }
-
-                    foreach (var child in control.subMenu.controls)
-                    {
-                        var match = SearchMenuRecursively(child, pose);
-                        if (match != null)
-                        {
-                            return match;
-                        }
-                    }
-                    break;
-
-                case VRCExpressionsMenu.Control.ControlType.Toggle:
-                    if (control.parameter?.name == pose.Parameter
-                        && Math.Abs(control.value - pose.Value) < 0.01f)
-                    {
-                        return control;
-                    }
-                    break;
-            }
-
-            return null;
         }
     }
 }

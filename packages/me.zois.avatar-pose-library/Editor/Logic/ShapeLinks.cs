@@ -13,6 +13,8 @@ namespace com.hhotatea.avatar_pose_library.logic
         readonly List<(SkinnedMeshRenderer source, string from, SkinnedMeshRenderer target, string to,
             AnimationCurve curve)> links = new();
 
+        internal bool HasLinks => links.Count > 0;
+
         public void Read(GameObject root)
         {
             foreach (var sync in root.GetComponentsInChildren<ModularAvatarBlendshapeSync>())

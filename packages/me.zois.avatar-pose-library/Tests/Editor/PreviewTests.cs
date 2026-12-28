@@ -701,5 +701,679 @@ namespace Zois.AvatarPoseLibrary.Tests
             Assert.AreEqual(count,Service.Bakes);
         }
 
+        [Test]
+        public void AnimatedPropertiesDoNotLeakAcrossPoses()
+        {
+            var plain = HumanSetup();
+            var body = root.GetComponentsInChildren<MeshRenderer>()[0];
+            var bodyPath = AnimationUtility.CalculateTransformPath(body.transform, root.transform);
+
+            // 1. Material color animation on MeshRenderer
+            var matClip = Own(Object.Instantiate(plain));
+            foreach (var c in "rgba")
+                AnimationUtility.SetEditorCurve(matClip,
+                    EditorCurveBinding.FloatCurve(bodyPath, typeof(MeshRenderer), "material._Color." + c),
+                    AnimationCurve.Constant(0, 1, c == 'b' ? 0 : 1));
+
+            // 2. Light intensity & enabled animation (with a lit sphere so it affects pixels)
+            var litObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            litObj.name = "LitSphere";
+            litObj.transform.SetParent(root.transform, false);
+            litObj.transform.localPosition = new Vector3(0, 1.15f, 0.25f);
+            litObj.transform.localScale = Vector3.one * 0.35f;
+            var litMat = Own(new Material(Shader.Find("Standard")) { color = Color.white });
+            litObj.GetComponent<Renderer>().sharedMaterial = litMat;
+
+            var lightObj = Child("Lamp");
+            lightObj.transform.localPosition = new Vector3(0, 1.3f, 1.0f);
+            var lamp = lightObj.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.range = 5f;
+            lamp.color = Color.red;
+            lamp.intensity = 0f;
+            lamp.enabled = false;
+            var lightClip = Own(Object.Instantiate(plain));
+            AnimationUtility.SetEditorCurve(lightClip,
+                EditorCurveBinding.FloatCurve("Lamp", typeof(Light), "m_Enabled"),
+                AnimationCurve.Constant(0, 1, 1));
+            AnimationUtility.SetEditorCurve(lightClip,
+                EditorCurveBinding.FloatCurve("Lamp", typeof(Light), "m_Intensity"),
+                AnimationCurve.Constant(0, 1, 10));
+
+            // 3. ParentConstraint weight & enabled animation
+            var anchorA = Child("AnchorA").transform;
+            anchorA.localPosition = new Vector3(0, 1.1f, 0.3f);
+            var anchorB = Child("AnchorB").transform;
+            anchorB.localPosition = new Vector3(0.45f, 1.4f, 0.3f);
+            var constrained = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            constrained.name = "ConstrainedProp";
+            constrained.transform.SetParent(root.transform, false);
+            constrained.transform.localPosition = anchorA.localPosition;
+            constrained.transform.localScale = Vector3.one * 0.2f;
+            constrained.GetComponent<Renderer>().sharedMaterial = Paint(Color.green);
+            var constraint = constrained.AddComponent<UnityEngine.Animations.ParentConstraint>();
+            constraint.AddSource(new UnityEngine.Animations.ConstraintSource { sourceTransform = anchorB, weight = 1f });
+            constraint.constraintActive = true;
+            constraint.weight = 0f;
+            constraint.enabled = false;
+            var constraintClip = Own(Object.Instantiate(plain));
+            AnimationUtility.SetEditorCurve(constraintClip,
+                EditorCurveBinding.FloatCurve("ConstrainedProp", typeof(UnityEngine.Animations.ParentConstraint), "m_Enabled"),
+                AnimationCurve.Constant(0, 1, 1));
+            AnimationUtility.SetEditorCurve(constraintClip,
+                EditorCurveBinding.FloatCurve("ConstrainedProp", typeof(UnityEngine.Animations.ParentConstraint), "m_Weight"),
+                AnimationCurve.Constant(0, 1, 1));
+
+            // 4. Component.enabled on an AudioSource + ParticleSystem emission property
+            var fxObj = Child("FxNode");
+            var ps = fxObj.AddComponent<ParticleSystem>();
+            var emission = ps.emission;
+            emission.enabled = false;
+            var audioSrc = fxObj.AddComponent<AudioSource>();
+            audioSrc.enabled = false;
+            var miscClip = Own(Object.Instantiate(plain));
+            AnimationUtility.SetEditorCurve(miscClip,
+                EditorCurveBinding.FloatCurve("FxNode", typeof(AudioSource), "m_Enabled"),
+                AnimationCurve.Constant(0, 1, 1));
+            AnimationUtility.SetEditorCurve(miscClip,
+                EditorCurveBinding.FloatCurve("FxNode", typeof(ParticleSystem), "EmissionModule.enabled"),
+                AnimationCurve.Constant(0, 1, 1));
+
+            Service.Clear();
+            var baseline = Pixels(Service.Render(avatar, lens, new[] { plain })[0]);
+
+            // Render sequence mixing PlayableGraph clips and AnimationMode-fallback clips in one batch
+            Service.Clear();
+            var plain2 = Own(Object.Instantiate(plain));
+            var plain3 = Own(Object.Instantiate(plain));
+            var plain4 = Own(Object.Instantiate(plain));
+            var plain5 = Own(Object.Instantiate(plain));
+            var batch = Service.Render(avatar, lens, new[] { plain, matClip, plain2, lightClip, plain3, constraintClip, plain4, miscClip, plain5 });
+
+            int Diff(Texture2D tex) => Pixels(tex).Zip(baseline, (a, b) => a.Equals(b) ? 0 : 1).Sum();
+            Assert.Greater(Diff(batch[1]), 100, "material._Color animation must visibly affect its own frame");
+            Assert.Zero(Diff(batch[2]), "material._Color must not leak into the following pose");
+            Assert.Zero(Diff(batch[4]), "Light animation must not leak into the following pose");
+            Assert.Zero(Diff(batch[6]), "ParentConstraint animation must not leak into the following pose");
+            Assert.Zero(Diff(batch[8]), "Component.enabled / ParticleSystem animation must not leak into the following pose");
+            Assert.IsFalse(lamp.enabled, "Source Light must remain untouched");
+            Assert.IsFalse(constraint.enabled, "Source ParentConstraint must remain untouched");
+            Assert.IsFalse(audioSrc.enabled, "Source AudioSource must remain untouched");
+
+            // Also verify build-time ThumbnailGenerator.CaptureBatchReadable does not leak
+            var copy = Own(Object.Instantiate(root));
+            using var gen = new ThumbnailGenerator(copy, 64);
+            var captured = new Texture2D[3];
+            gen.CaptureBatchReadable(new[] { plain, matClip, plain2 }, lens,
+                (idx, tex) => captured[idx] = Own(tex),
+                (idx, ex) => Assert.Fail(ex.ToString()));
+            CollectionAssert.AreEqual(captured[0].GetPixels32(), captured[2].GetPixels32(),
+                "CaptureBatchReadable must not leak material._Color to the following pose");
+        }
+
+        [Test]
+        public void FingerprintDetectsBonesAndRendererFieldChanges()
+        {
+            var clip = HumanSetup();
+            var hips = root.transform.Find("Hips");
+            var skin = Patch("SkinnedProp", root.transform, Color.magenta, 1.0f);
+            var meshRenderer = root.GetComponentsInChildren<MeshRenderer>()[0];
+            var animator = root.GetComponent<Animator>();
+
+            Service.Render(avatar, lens, new[] { clip });
+
+            void Check(Action edit, string what)
+            {
+                int before = Service.Bakes;
+                edit();
+                Assert.IsTrue(Service.Render(avatar, lens, new[] { clip })[0], what);
+                Assert.AreEqual(before + 1, Service.Bakes, what);
+            }
+
+            Check(() => skin.bones = new[] { hips }, "SkinnedMeshRenderer.bones");
+            Check(() => skin.quality = SkinQuality.Bone1, "SkinnedMeshRenderer.quality");
+            Check(() => skin.localBounds = new Bounds(Vector3.up, Vector3.one * 2f), "SkinnedMeshRenderer.localBounds");
+            Check(() => meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, "MeshRenderer.shadowCastingMode");
+            Check(() => animator.cullingMode = AnimatorCullingMode.CullCompletely, "Animator.cullingMode");
+        }
+
+        [Test]
+        public void IdleSceneRetainedWhileInspectorOpenAndReleasedOnCloseOrAvatarChange()
+        {
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            var lastUseField = typeof(Service).GetField("lastUse", flags);
+            var templateField = typeof(Service).GetField("template", flags);
+            var maintainMethod = typeof(Service).GetMethod("Maintain", flags);
+
+            var lib = root.AddComponent<AvatarPoseLibrary>();
+            lib.isInitialized = true;
+            lib.data = new AvatarPoseData { name = "IdleTest" };
+            var ui = (AvatarPoseLibraryEditor)Editor.CreateEditor(lib);
+            try
+            {
+                var clipA = Pose(15);
+                var clipB = Pose(30);
+                int bakes0 = Service.Bakes;
+                Service.Render(avatar, lens, new[] { clipA });
+                Assert.AreEqual(bakes0 + 1, Service.Bakes);
+                Assert.IsNotNull(templateField.GetValue(null));
+                Assert.Greater(Service.PreparedSceneBytes, 0L);
+                Assert.LessOrEqual(Service.PreparedSceneBytes, Service.IdleSceneBudget);
+
+                // Simulate >60s idle while Inspector is still showing this avatar -> must keep prepared scene
+                lastUseField.SetValue(null, EditorApplication.timeSinceStartup - 120.0);
+                maintainMethod.Invoke(null, null);
+                Assert.IsNotNull(templateField.GetValue(null), "Prepared scene must stay alive while Inspector shows this avatar");
+
+                // Adding a new pose after >60s idle must not rebake
+                Service.Render(avatar, lens, new[] { clipB });
+                Assert.AreEqual(bakes0 + 1, Service.Bakes, "Should reuse kept prepared scene without rebaking");
+
+                // Switching Inspector to another avatar must release the old avatar's prepared scene
+                var otherRoot = Own(new GameObject("OtherAvatar", typeof(Animator), typeof(VRCAvatarDescriptor)));
+                var otherLib = otherRoot.AddComponent<AvatarPoseLibrary>();
+                otherLib.isInitialized = true;
+                otherLib.data = new AvatarPoseData { name = "Other" };
+                var otherUi = (AvatarPoseLibraryEditor)Editor.CreateEditor(otherLib);
+                try
+                {
+                    Object.DestroyImmediate(ui);
+                    ui = null;
+                    Assert.IsNull(templateField.GetValue(null), "Prepared scene must release when Inspector closes / switches avatar");
+                }
+                finally
+                {
+                    if (otherUi) Object.DestroyImmediate(otherUi);
+                }
+            }
+            finally
+            {
+                if (ui) Object.DestroyImmediate(ui);
+            }
+        }
+
+        [Test]
+        public void RapidSuccessionClipsCoalesceIntoOnePreviewRequest()
+        {
+            var folder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "Coalesce" + Guid.NewGuid().ToString("N")));
+            AvatarPoseLibraryEditor ui = null;
+            try
+            {
+                var clips = Enumerable.Range(0, 5).Select(i =>
+                {
+                    var c = new AnimationClip { name = "Burst" + i };
+                    AnimationUtility.SetEditorCurve(c,
+                        EditorCurveBinding.FloatCurve("Face", typeof(SkinnedMeshRenderer), "blendShape.Smile"),
+                        AnimationCurve.Constant(0, 1, i * 20));
+                    AssetDatabase.CreateAsset(c, $"{folder}/Burst{i}.anim");
+                    return c;
+                }).ToArray();
+                AssetDatabase.SaveAssets();
+
+                var lib = root.AddComponent<AvatarPoseLibrary>();
+                lib.isInitialized = true;
+                lib.data = new AvatarPoseData { name = "Burst" };
+                ui = (AvatarPoseLibraryEditor)Editor.CreateEditor(lib);
+                ui.automatic = true;
+                var group = new PoseCategory { name = "G" };
+                lib.data.categories.Add(group);
+
+                int callsBefore = Service.RenderCalls;
+                int bakesBefore = Service.Bakes;
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    ui.Receive(new Object[] { clips[i] }, group, false);
+                }
+                ui.FlushPendingPreviews(progress: false);
+
+                Assert.AreEqual(callsBefore + 1, Service.RenderCalls, "Five rapid clips must coalesce into a single RenderFrames call");
+                Assert.AreEqual(bakesBefore + 1, Service.Bakes);
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    Assert.IsTrue(ui.images.TryGetValue(clips[i].GetInstanceID(), out var frame) && frame.Image,
+                        $"Missing preview image for clip {i}");
+                }
+            }
+            finally
+            {
+                if (ui) Object.DestroyImmediate(ui);
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        [Test]
+        public void ShortcutsInvalidateOnEditUndoReimportAndExternalMaterialEdit()
+        {
+            var folder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "Inv" + Guid.NewGuid().ToString("N")));
+            AvatarPoseLibraryEditor ui = null;
+            try
+            {
+                var matPath = folder + "/Tint.mat";
+                var persistentMat = new Material(Shader.Find("Unlit/Color")) { color = Color.blue };
+                AssetDatabase.CreateAsset(persistentMat, matPath);
+
+                var clipPath = folder + "/Pose.anim";
+                var persistentClip = new AnimationClip { name = "PersistentPose" };
+                AnimationUtility.SetEditorCurve(persistentClip,
+                    EditorCurveBinding.FloatCurve("Face", typeof(SkinnedMeshRenderer), "blendShape.Smile"),
+                    AnimationCurve.Constant(0, 1, 0));
+                AssetDatabase.CreateAsset(persistentClip, clipPath);
+                AssetDatabase.SaveAssets();
+
+                var body = root.GetComponentsInChildren<MeshRenderer>()[0];
+                body.sharedMaterial = persistentMat;
+
+                var lib = root.AddComponent<AvatarPoseLibrary>();
+                lib.isInitialized = true;
+                lib.data = new AvatarPoseData { name = "InvTest" };
+                ui = (AvatarPoseLibraryEditor)Editor.CreateEditor(lib);
+
+                var basePixels = Pixels(Service.Render(avatar, lens, new[] { persistentClip })[0]);
+
+                // 1. Avatar edit (move object) + 2. Undo
+                Undo.IncrementCurrentGroup();
+                Undo.RecordObject(body.transform, "Move Body");
+                body.transform.localPosition += Vector3.right * 0.4f;
+                int bakesBeforeMove = Service.Bakes;
+                var movedPixels = Pixels(Service.Render(avatar, lens, new[] { persistentClip })[0]);
+                Assert.AreEqual(bakesBeforeMove + 1, Service.Bakes, "Moving object must trigger rebake");
+                Assert.Greater(basePixels.Zip(movedPixels, (a, b) => a.Equals(b) ? 0 : 1).Sum(), 100, "Moved object must change preview pixels");
+
+                int bakesBeforeUndo = Service.Bakes;
+                Undo.PerformUndo();
+                var undonePixels = Pixels(Service.Render(avatar, lens, new[] { persistentClip })[0]);
+                Assert.AreEqual(bakesBeforeUndo + 1, Service.Bakes, "Undo must trigger rebake");
+                CollectionAssert.AreEqual(basePixels, undonePixels, "Undo must restore original preview pixels");
+
+                // 3. External material edit (direct property mutation outside Inspector)
+                int bakesBeforeMat = Service.Bakes;
+                persistentMat.color = Color.yellow;
+                var yellowPixels = Pixels(Service.Render(avatar, lens, new[] { persistentClip })[0]);
+                Assert.AreEqual(bakesBeforeMat + 1, Service.Bakes, "Material edit outside Inspector must trigger rebake");
+                Assert.Greater(basePixels.Zip(yellowPixels, (a, b) => a.Equals(b) ? 0 : 1).Sum(), 100, "Material edit must change preview pixels");
+
+                // 4. Asset reimport on disk (.mat and .anim)
+                EditorUtility.SetDirty(persistentMat);
+                AssetDatabase.SaveAssets();
+                var matYaml = File.ReadAllText(matPath);
+                var updatedYaml = System.Text.RegularExpressions.Regex.Replace(
+                    matYaml,
+                    @"_Color:\s*\{r:\s*[^,]+,\s*g:\s*[^,]+,\s*b:\s*[^,]+,\s*a:\s*[^}]+\}",
+                    "_Color: {r: 0, g: 1, b: 0, a: 1}");
+                File.WriteAllText(matPath, updatedYaml);
+                int bakesBeforeReimport = Service.Bakes;
+                AssetDatabase.ImportAsset(matPath, ImportAssetOptions.ForceSynchronousImport);
+                var greenPixels = Pixels(Service.Render(avatar, lens, new[] { persistentClip })[0]);
+                Assert.AreEqual(bakesBeforeReimport + 1, Service.Bakes, "Material asset reimport must trigger rebake");
+                Assert.Greater(yellowPixels.Zip(greenPixels, (a, b) => a.Equals(b) ? 0 : 1).Sum(), 100, "Reimported material must change preview pixels");
+
+                // Clip reimport after disk edit
+                int shotsBeforeClipEdit = Service.Shots;
+                AnimationUtility.SetEditorCurve(persistentClip,
+                    EditorCurveBinding.FloatCurve("Face", typeof(SkinnedMeshRenderer), "blendShape.Smile"),
+                    AnimationCurve.Constant(0, 1, 100));
+                EditorUtility.SetDirty(persistentClip);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.ImportAsset(clipPath, ImportAssetOptions.ForceSynchronousImport);
+                var smilingPixels = Pixels(Service.Render(avatar, lens, new[] { persistentClip })[0]);
+                Assert.AreEqual(shotsBeforeClipEdit + 1, Service.Shots, "Clip asset reimport must re-render clip");
+                Assert.Greater(greenPixels.Zip(smilingPixels, (a, b) => a.Equals(b) ? 0 : 1).Sum(), 10, "Reimported clip must update preview pixels");
+            }
+            finally
+            {
+                if (ui) Object.DestroyImmediate(ui);
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        [Test]
+        public void DressedAvatarUnifiedBuildRemapsMergeArmatureBoneProxyBlendshapeSyncAndParameters()
+        {
+            HumanSetup();
+            var hips = root.transform.Find("Hips");
+            var outfit = Child("Outfit");
+            var arm = Child("Armature", outfit.transform);
+            var outfitHips = Child("Hips", arm.transform).transform;
+            outfitHips.SetPositionAndRotation(hips.position, hips.rotation);
+            var outfitProp = Child("Ribbon", outfitHips).transform;
+            Part(outfitProp, Vector3.zero, Vector3.one * 0.1f, Color.magenta);
+            arm.AddComponent<ModularAvatarMergeArmature>().mergeTarget.Set(root);
+
+            var proxyObj = Child("Charm");
+            var proxy = proxyObj.AddComponent<ModularAvatarBoneProxy>();
+            proxy.attachmentMode = BoneProxyAttachmentMode.AsChildAtRoot;
+            proxy.target = hips;
+            Part(proxyObj.transform, Vector3.zero, Vector3.one * 0.1f, Color.green);
+
+            var badge = Patch("Badge", root.transform, Color.cyan, 0.8f);
+            var sync = badge.gameObject.AddComponent<ModularAvatarBlendshapeSync>();
+            var refMesh = new AvatarObjectReference();
+            refMesh.Set(root.transform.Find("Face").gameObject);
+            sync.Bindings.Add(new BlendshapeBinding { ReferenceMesh = refMesh, Blendshape = "Smile", LocalBlendshape = "Smile" });
+
+            var clip = Own(new AnimationClip { name = "DressedPose" });
+            AnimationUtility.SetEditorCurve(clip,
+                EditorCurveBinding.FloatCurve("Outfit/Armature/Hips/Ribbon", typeof(Transform), "m_LocalPosition.x"),
+                AnimationCurve.Constant(0, 1, 0.25f));
+            AnimationUtility.SetEditorCurve(clip,
+                EditorCurveBinding.FloatCurve("Charm", typeof(Transform), "m_LocalPosition.y"),
+                AnimationCurve.Constant(0, 1, 0.5f));
+            AnimationUtility.SetEditorCurve(clip,
+                EditorCurveBinding.FloatCurve("Face", typeof(SkinnedMeshRenderer), "blendShape.Smile"),
+                AnimationCurve.Constant(0, 1, 85f));
+
+            var libHost = Child("LibHost");
+            var maParams = libHost.AddComponent<ModularAvatarParameters>();
+            var lib = libHost.AddComponent<AvatarPoseLibrary>();
+            lib.data = new AvatarPoseData
+            {
+                name = "Dressed",
+                categories = { new PoseCategory { name = "G", poses = { new PoseEntry { name = "P1", animationClip = clip, autoThumbnail = false } } } }
+            };
+            var updated = lib.data.UpdateParameter();
+            string origPoseParam = updated.Parameters.Single();
+            maParams.parameters.Add(new ParameterConfig
+            {
+                nameOrPrefix = origPoseParam,
+                remapTo = "RenamedPoseParam",
+                syncType = ParameterSyncType.Int,
+            });
+
+            var copy = Own(Object.Instantiate(root));
+            copy.SetActive(true);
+            using (new OverrideTemporaryDirectoryScope(null)) AvatarProcessor.ProcessAvatar(copy);
+
+            var desc = copy.GetComponent<VRCAvatarDescriptor>();
+            var fxLayer = desc.baseAnimationLayers.Single(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX);
+            var fxCtrl = fxLayer.animatorController as UnityEditor.Animations.AnimatorController;
+            Assert.IsNotNull(fxCtrl);
+            Assert.IsTrue(fxCtrl.parameters.Any(p => p.name == "RenamedPoseParam"),
+                "FX controller must contain remapped parameter from ancestor ModularAvatarParameters");
+
+            var poseFxClips = fxCtrl.layers
+                .SelectMany(l => l.stateMachine.states)
+                .Select(s => s.state.motion as AnimationClip)
+                .Where(c => c != null && c.name.Contains("DressedPose"))
+                .ToArray();
+            Assert.IsNotEmpty(poseFxClips);
+            var movedRibbon = copy.GetComponentsInChildren<Transform>(true).Single(t => t.name.StartsWith("Ribbon", StringComparison.Ordinal));
+            var expectedRibbonPath = AnimationUtility.CalculateTransformPath(movedRibbon, copy.transform);
+            StringAssert.StartsWith("Hips/Ribbon", expectedRibbonPath);
+            var allBindings = poseFxClips.SelectMany(AnimationUtility.GetCurveBindings).ToArray();
+            Assert.IsTrue(allBindings.Any(b => b.path == expectedRibbonPath && b.propertyName == "m_LocalPosition.x"),
+                $"MergeArmature child curve must be remapped to {expectedRibbonPath}");
+            Assert.IsTrue(allBindings.Any(b => b.path == "Hips/Charm" && b.propertyName == "m_LocalPosition.y"),
+                "BoneProxy object curve must be remapped to Hips/Charm");
+            Assert.IsTrue(allBindings.Any(b => b.path == "Badge" && b.propertyName == "blendShape.Smile"),
+                "BlendshapeSync target Badge must receive synced blendShape.Smile curve");
+        }
+
+        [Test]
+        public void DressedAvatarLayerOrderRespectsPriorityAndHierarchy()
+        {
+            HumanSetup();
+
+            UnityEditor.Animations.AnimatorController MakeSingleLayerController(string layerName)
+            {
+                var c = Own(new UnityEditor.Animations.AnimatorController { name = layerName });
+                var sm = Own(new UnityEditor.Animations.AnimatorStateMachine { name = layerName });
+                var st = Own(new UnityEditor.Animations.AnimatorState { name = layerName + "State", writeDefaultValues = true });
+                sm.states = new[] { new UnityEditor.Animations.ChildAnimatorState { state = st } };
+                sm.defaultState = st;
+                c.layers = new[]
+                {
+                    new UnityEditor.Animations.AnimatorControllerLayer
+                    {
+                        name = layerName,
+                        defaultWeight = 1f,
+                        stateMachine = sm,
+                    }
+                };
+                return c;
+            }
+
+            void AddMergedAnimator(string name, int priority)
+            {
+                var host = Child("Merge" + name);
+                var ma = host.AddComponent<ModularAvatarMergeAnimator>();
+                ma.animator = MakeSingleLayerController(name + "Layer");
+                ma.layerType = VRCAvatarDescriptor.AnimLayerType.FX;
+                ma.pathMode = MergeAnimatorPathMode.Absolute;
+                ma.layerPriority = priority;
+                ma.matchAvatarWriteDefaults = true;
+            }
+
+            AddMergedAnimator("Early", 0);
+            AddMergedAnimator("Before", 1);
+
+            var libHost = Child("Library");
+            var lib = libHost.AddComponent<AvatarPoseLibrary>();
+            lib.data = new AvatarPoseData
+            {
+                name = "OrderTest",
+                categories = { new PoseCategory { name = "G", poses = { new PoseEntry { name = "P1", animationClip = Pose(50), autoThumbnail = false } } } }
+            };
+
+            AddMergedAnimator("Same", 1);
+            AddMergedAnimator("Late", 2);
+
+            var copy = Own(Object.Instantiate(root));
+            copy.SetActive(true);
+            using (new OverrideTemporaryDirectoryScope(null)) AvatarProcessor.ProcessAvatar(copy);
+
+            var desc = copy.GetComponent<VRCAvatarDescriptor>();
+            var fxCtrl = desc.baseAnimationLayers.Single(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController as UnityEditor.Animations.AnimatorController;
+            Assert.IsNotNull(fxCtrl);
+
+            var names = fxCtrl.layers.Select(l => l.name).ToList();
+            int idxEarly = names.IndexOf("EarlyLayer");
+            int idxBefore = names.IndexOf("BeforeLayer");
+            int idxParam = names.FindIndex(n => n.StartsWith(ConstVariables.ParamAnimatorPrefix + "_", StringComparison.Ordinal));
+            int idxFx = names.FindIndex(n => n.StartsWith(ConstVariables.FxAnimatorPrefix + "_", StringComparison.Ordinal));
+            int idxSame = names.IndexOf("SameLayer");
+            int idxLate = names.IndexOf("LateLayer");
+
+            Assert.GreaterOrEqual(idxEarly, 0);
+            Assert.Greater(idxBefore, idxEarly, "Priority 1 BeforeLayer must come after priority 0 EarlyLayer");
+            Assert.Greater(idxParam, idxBefore, "APL priority-1 layers must come after hierarchy-earlier BeforeLayer");
+            Assert.Greater(idxFx, idxParam, "APL FX layer must follow APL Param layer");
+            Assert.Greater(idxSame, idxFx, "Hierarchy-later priority-1 SameLayer must come after APL layers");
+            Assert.Greater(idxLate, idxSame, "Priority 2 LateLayer must come after priority 1 layers");
+        }
+
+        [Test]
+        public void DressedAvatarReactiveComponentFollowsPoseActiveToggle()
+        {
+            HumanSetup();
+            var hat = Patch("Hat", root.transform, Color.yellow, 1.5f);
+            var faceRef = new AvatarObjectReference();
+            faceRef.Set(root.transform.Find("Face").gameObject);
+            hat.gameObject.AddComponent<ModularAvatarShapeChanger>().Shapes = new List<ChangedShape>
+            {
+                new ChangedShape { Object = faceRef, ShapeName = "Smile", ChangeType = ShapeChangeType.Set, Value = 70f }
+            };
+
+            var toggle = Child("HatToggle");
+            toggle.AddComponent<ModularAvatarMenuInstaller>();
+            var item = toggle.AddComponent<ModularAvatarMenuItem>();
+            item.Control = new VRCExpressionsMenu.Control
+            {
+                name = "Hat",
+                type = VRCExpressionsMenu.Control.ControlType.Toggle,
+                value = 1f,
+                parameter = new VRCExpressionsMenu.Control.Parameter { name = "HatParam" },
+            };
+            var hatRef = new AvatarObjectReference();
+            hatRef.Set(hat.gameObject);
+            toggle.AddComponent<ModularAvatarObjectToggle>().Objects = new List<ToggledObject>
+            {
+                new ToggledObject { Object = hatRef, Active = false }
+            };
+
+            var poseClip = Own(new AnimationClip { name = "HideHatPose" });
+            AnimationUtility.SetEditorCurve(poseClip,
+                EditorCurveBinding.FloatCurve("Hat", typeof(GameObject), "m_IsActive"),
+                AnimationCurve.Constant(0, 1, 0f));
+
+            var lib = Child("Library").AddComponent<AvatarPoseLibrary>();
+            lib.data = new AvatarPoseData
+            {
+                name = "ReactiveTest",
+                categories = { new PoseCategory { name = "G", poses = { new PoseEntry { name = "HideHat", animationClip = poseClip, autoThumbnail = false } } } }
+            };
+
+            var copy = Own(Object.Instantiate(root));
+            copy.SetActive(true);
+            using (new OverrideTemporaryDirectoryScope(null)) AvatarProcessor.ProcessAvatar(copy);
+
+            var desc = copy.GetComponent<VRCAvatarDescriptor>();
+            var fxCtrl = desc.baseAnimationLayers.Single(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController as UnityEditor.Animations.AnimatorController;
+            Assert.IsNotNull(fxCtrl);
+
+            var fxLayerIdx = Array.FindIndex(fxCtrl.layers, l => l.name.StartsWith(ConstVariables.FxAnimatorPrefix + "_", StringComparison.Ordinal));
+            var rcLayerIdx = Array.FindIndex(fxCtrl.layers, l => l.name.StartsWith("MA/RC Effect:", StringComparison.Ordinal));
+            Assert.GreaterOrEqual(fxLayerIdx, 0);
+            Assert.Greater(rcLayerIdx, fxLayerIdx, "MA/RC Effect layers must evaluate after APL FX layer");
+
+            var poseFxClip = fxCtrl.layers[fxLayerIdx].stateMachine.states
+                .Select(s => s.state.motion as AnimationClip)
+                .FirstOrDefault(c => c != null && c.name.Contains("HideHatPose"));
+            Assert.IsNotNull(poseFxClip);
+
+            var bindings = AnimationUtility.GetCurveBindings(poseFxClip);
+            var proxyBinding = bindings.FirstOrDefault(b =>
+                b.type == typeof(Animator) &&
+                b.propertyName.StartsWith("__MA/ActiveSelfProxy/Hat", StringComparison.Ordinal));
+            Assert.IsFalse(string.IsNullOrEmpty(proxyBinding.propertyName),
+                "Pose FX clip must receive Modular Avatar's __MA/ActiveSelfProxy curve when toggling a reactive object");
+            var proxyCurve = AnimationUtility.GetEditorCurve(poseFxClip, proxyBinding);
+            Assert.AreEqual(0f, proxyCurve.Evaluate(0f), 1e-4f, "ActiveSelfProxy curve must reflect Hat being hidden by the pose");
+        }
+
+        [Test]
+        public void DressedAvatarCachedBuildRemapsAndMatchesWriteDefaults()
+        {
+            HumanSetup();
+            var hips = root.transform.Find("Hips");
+            var outfit = Child("Outfit");
+            var arm = Child("Armature", outfit.transform);
+            var outfitHips = Child("Hips", arm.transform).transform;
+            outfitHips.SetPositionAndRotation(hips.position, hips.rotation);
+            var skirt = Child("Skirt", outfitHips).transform;
+            Part(skirt, Vector3.zero, Vector3.one * 0.1f, Color.magenta);
+            arm.AddComponent<ModularAvatarMergeArmature>().mergeTarget.Set(root);
+
+            var cloth = Patch("Cloth", outfitHips, Color.cyan, 0.8f);
+            var sync = cloth.gameObject.AddComponent<ModularAvatarBlendshapeSync>();
+            var refMesh = new AvatarObjectReference();
+            refMesh.Set(root.transform.Find("Face").gameObject);
+            sync.Bindings.Add(new BlendshapeBinding
+            {
+                ReferenceMesh = refMesh,
+                Blendshape = "Smile",
+                LocalBlendshape = "Smile",
+                RemapCurveIsValid = true,
+                RemapCurve = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(20f, 80f), new Keyframe(100f, 100f)),
+            });
+
+            var follow = Child("Follow").AddComponent<UnityEngine.Animations.ParentConstraint>();
+            follow.AddSource(new UnityEngine.Animations.ConstraintSource { sourceTransform = hips, weight = 1f });
+            follow.constraintActive = true;
+            root.AddComponent<ModularAvatarConvertConstraints>();
+
+            // Give the avatar an explicit WD=True FX controller so MatchAvatar must set WD=True.
+            var avatarFx = Own(new UnityEditor.Animations.AnimatorController { name = "AvatarFxWDOn" });
+            var avatarSm = Own(new UnityEditor.Animations.AnimatorStateMachine { name = "AvatarLayer" });
+            var avatarState = Own(new UnityEditor.Animations.AnimatorState { name = "Base", writeDefaultValues = true });
+            avatarSm.states = new[] { new UnityEditor.Animations.ChildAnimatorState { state = avatarState } };
+            avatarSm.defaultState = avatarState;
+            avatarFx.layers = new[] { new UnityEditor.Animations.AnimatorControllerLayer { name = "AvatarLayer", defaultWeight = 1f, stateMachine = avatarSm } };
+            avatar.customizeAnimationLayers = true;
+            avatar.baseAnimationLayers = new[]
+            {
+                VRCAvatarDescriptor.AnimLayerType.Base,
+                VRCAvatarDescriptor.AnimLayerType.Additive,
+                VRCAvatarDescriptor.AnimLayerType.Gesture,
+                VRCAvatarDescriptor.AnimLayerType.Action,
+                VRCAvatarDescriptor.AnimLayerType.FX,
+            }.Select(t => new VRCAvatarDescriptor.CustomAnimLayer
+            {
+                type = t,
+                isDefault = t != VRCAvatarDescriptor.AnimLayerType.FX,
+                animatorController = t == VRCAvatarDescriptor.AnimLayerType.FX ? avatarFx : null,
+            }).ToArray();
+
+            var folder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "CacheTest" + Guid.NewGuid().ToString("N")));
+            string cacheKey = null;
+            try
+            {
+                var clip = new AnimationClip { name = "CachedDressedPose" };
+                AnimationUtility.SetEditorCurve(clip,
+                    EditorCurveBinding.FloatCurve("Outfit/Armature/Hips/Skirt", typeof(Transform), "m_LocalPosition.y"),
+                    AnimationCurve.Linear(0f, 0f, 1f, 1f));
+                AnimationUtility.SetEditorCurve(clip,
+                    EditorCurveBinding.FloatCurve("Face", typeof(SkinnedMeshRenderer), "blendShape.Smile"),
+                    AnimationCurve.Linear(0f, 0f, 1f, 100f));
+                AnimationUtility.SetEditorCurve(clip,
+                    EditorCurveBinding.FloatCurve("Follow", typeof(UnityEngine.Animations.ParentConstraint), "m_Weight"),
+                    AnimationCurve.Linear(0f, 0f, 1f, 1f));
+                AssetDatabase.CreateAsset(clip, $"{folder}/CachedDressedPose.anim");
+                AssetDatabase.SaveAssets();
+
+                var lib = Child("Library").AddComponent<AvatarPoseLibrary>();
+                lib.data = new AvatarPoseData
+                {
+                    name = "CachedDressed",
+                    enableUseCache = true,
+                    writeDefaultType = WriteDefaultType.MatchAvatar,
+                    categories = { new PoseCategory { name = "G", poses = { new PoseEntry { name = "P1", animationClip = clip, autoThumbnail = false } } } }
+                };
+
+                var combined = AvatarPoseData.Combine(new[] { lib.data }).Single();
+                cacheKey = combined.ToHash();
+                new CacheSave(cacheKey).Delete();
+
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    string phase = pass == 0 ? "cache-first" : "cache-second";
+                    var copy = Own(Object.Instantiate(root));
+                    copy.SetActive(true);
+                    using (new OverrideTemporaryDirectoryScope(null)) AvatarProcessor.ProcessAvatar(copy);
+
+                    var desc = copy.GetComponent<VRCAvatarDescriptor>();
+                    var fxCtrl = desc.baseAnimationLayers.Single(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController as UnityEditor.Animations.AnimatorController;
+                    Assert.IsNotNull(fxCtrl, phase);
+
+                    var aplFxLayer = fxCtrl.layers.Single(l => l.name.StartsWith(ConstVariables.FxAnimatorPrefix + "_", StringComparison.Ordinal));
+                    var poseState = aplFxLayer.stateMachine.states.Select(s => s.state).Single(s => s.name == "Pose_1");
+                    Assert.IsTrue(poseState.writeDefaultValues, $"{phase}: MatchAvatar must set pose state WD=True");
+
+                    var poseFxClip = poseState.motion as AnimationClip;
+                    Assert.IsNotNull(poseFxClip, phase);
+                    var bindings = AnimationUtility.GetCurveBindings(poseFxClip);
+
+                    var movedSkirt = copy.GetComponentsInChildren<Transform>(true).Single(t => t.name.StartsWith("Skirt", StringComparison.Ordinal));
+                    var expectedSkirtPath = AnimationUtility.CalculateTransformPath(movedSkirt, copy.transform);
+                    Assert.IsTrue(bindings.Any(b => b.path == expectedSkirtPath && b.propertyName == "m_LocalPosition.y"),
+                        $"{phase}: MergeArmature path must be remapped to {expectedSkirtPath}");
+
+                    var syncBinding = bindings.FirstOrDefault(b => b.path == "Cloth" && b.propertyName == "blendShape.Smile");
+                    Assert.IsFalse(string.IsNullOrEmpty(syncBinding.propertyName), $"{phase}: BlendshapeSync curve missing on Cloth");
+                    var syncCurve = AnimationUtility.GetEditorCurve(poseFxClip, syncBinding);
+                    Assert.AreEqual(80f, syncCurve.Evaluate(0.2f), 1.5f, $"{phase}: curved RemapCurve must map 20 -> 80 at t=0.2");
+
+                    Assert.IsTrue(bindings.Any(b => b.path == "Follow" && b.type.Name == "VRCParentConstraint"),
+                        $"{phase}: ParentConstraint curve must be converted to VRCParentConstraint");
+                    Assert.IsFalse(bindings.Any(b => b.path == "Follow" && b.type == typeof(UnityEngine.Animations.ParentConstraint)),
+                        $"{phase}: old Unity ParentConstraint curve must be replaced");
+                }
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(cacheKey)) new CacheSave(cacheKey).Delete();
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
     }
 }
