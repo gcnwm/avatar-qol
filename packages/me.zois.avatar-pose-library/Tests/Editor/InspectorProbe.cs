@@ -157,8 +157,9 @@ namespace Zois.AvatarPoseLibrary.Tests
                 yield return null;
                 win.Paint();
                 Assert.AreSame(item,library.data.categories[1].poses.Last());
-                Send(EventType.MouseDown,12,0,345);
-                Send(EventType.MouseUp,12,0,345);
+                int optionsX=(int)(ui.viewport.width-17-AvatarPoseLibraryEditor.ButtonWidth(Strings.Sync)-15);
+                Send(EventType.MouseDown,12,0,optionsX);
+                Send(EventType.MouseUp,12,0,optionsX);
                 yield return null;
                 Assert.IsTrue(ui.groupOptions);
                 Debug.Log("INSPECTOR SendEvent click ctrl shift reorder transfer button");
@@ -275,7 +276,7 @@ namespace Zois.AvatarPoseLibrary.Tests
                     Theme(theme);
                     string label=EditorGUIUtility.isProSkin?"dark":"light";
                     Debug.Log("INSPECTOR theme "+label);
-                    foreach(int w in theme==1?new[]{300,450,800}:new[]{450})
+                    foreach(int w in theme==1?new[]{300,450,800}:new[]{300,450})
                     {
                         void Shot(string key,int h=690)=>win.Save(code+"-"+label+"-"+key,w,h+90);
                         lib.data.categories.Clear();
@@ -295,6 +296,13 @@ namespace Zois.AvatarPoseLibrary.Tests
                         ui.Generate(g.poses.Take(4),false,false);
                         ui.notice=Strings.Summary(2,8,0,0,0,0);
                         Shot("list",795);
+                        foreach(var key in new[]{"Locate","Group","Sync","Check","Advanced","Back"})
+                        {
+                            var text=AplText.Get(key);
+                            Assert.GreaterOrEqual(AvatarPoseLibraryEditor.ButtonWidth(text),
+                                EditorStyles.miniButton.CalcSize(new GUIContent(text)).x+6,key);
+                        }
+                        Assert.Less(AvatarPoseLibraryEditor.ButtonWidth(Strings.Group)+AvatarPoseLibraryEditor.ButtonWidth(Strings.Sync)+90,w-30);
                         ui.advanced=true;Shot("advanced",1400);ui.advanced=false;
                         g.poses[0].animationClip=null;
                         ui.issues=BuildChecks.Scan(lib);Shot("diagnostics",880);

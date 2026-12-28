@@ -57,8 +57,16 @@ namespace com.hhotatea.avatar_pose_library.editor
             });
         }
 
-        void AdvancedOptions(SerializedProperty lib)
+        void MenuOptions(SerializedProperty lib)
         {
+            var prop=lib.FindPropertyRelative("menuLanguage");
+            var choice=PickLanguage(prop.stringValue,true);
+            if(choice!=prop.stringValue)prop.stringValue=choice;
+        }
+
+        void DiagnosticOptions()
+        {
+            Fields(serializedObject.FindProperty("data"),"debugForceBuildError");
             bool verbose=AplLog.Verbose;
             if(EditorGUILayout.ToggleLeft(Get("Verbose"),verbose)!=verbose) AplLog.Verbose=!verbose;
             if(GUILayout.Button(Get("CopyDiagnostics"))) Later(()=>{
@@ -66,10 +74,11 @@ namespace com.hhotatea.avatar_pose_library.editor
                 notice=Get("Copied");
             });
             EditorGUILayout.HelpBox(Get("CopyNotice"),MessageType.None);
-            var prop=lib.FindPropertyRelative("menuLanguage");
-            var choice=PickLanguage(prop.stringValue,true);
-            if(choice!=prop.stringValue)prop.stringValue=choice;
             if(GUILayout.Button(Get("CacheAction")))CacheMenu.ClearAllCaches();
+        }
+
+        void PresetOptions()
+        {
             presets=EditorGUILayout.Foldout(presets,Strings.Presets,true);
             if(!presets)return;
             foreach(var preset in DynamicVariables.Settings.SettingsPresets)
