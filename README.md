@@ -51,39 +51,39 @@ After switching packages or rolling back, if **CS2001** points to a source file 
 ## Creating pose groups from animations
 
 1. Add the AvatarPoseLibrary component to an object under your Avatar and click "Initialize library".
-2. Drag folders, animations, FBXs, or expanded clips from the Project window to the top area. Each folder creates a group with the same name and includes subfolders by default. To manage them separately, check "Create a group for each subfolder" first. You can also drag directly onto an existing group to append.
-3. Click a pose in the list or grid and scroll down to view its details. You can set the name, before and after animations, loop, playback speed, audio, tracking, and menu target. To use your own icon, turn off "Auto icon" and assign an icon.
-4. In "Settings", adjust the group name, menu, icon, and order. The library's "Advanced" section contains options for parameters, Write Defaults, and animation generation. Global toggles for libraries with the same name under the same Avatar are linked, while parameter overrides and target menus are kept separate.
+2. Drag folders, animations, FBXs, or expanded clips from the Project window onto the component. Dropping on a group adds to that group. Dropping on the bar below the poses, or on empty space, creates a group for each folder, including its subfolders. To split them, first check "Create a group for each subfolder" in the "+" menu. That menu also creates an empty group or a group from a folder.
+3. Click a pose to view its details below the poses. The slider at the bottom right changes the icon size; at the far left it shows a list. You can set the name, before and after animations, loop, playback speed, audio, tracking, and menu target. To use your own icon, turn off "Auto icon" and assign an icon.
+4. Click a group name to edit its name, menu, icon, and order. The arrow folds the group; hold Alt to fold or unfold all groups. The "Advanced" page contains options for parameters, Write Defaults, and animation generation. Global toggles for libraries with the same name under the same Avatar are linked, while parameter overrides and target menus are kept separate.
 
 ## Organizing and syncing
 
-- Search by group name, pose name, or animation name. Hold Ctrl for multi-select or Shift for range select to batch rename, change speed, or toggle tracking and loop. Drag onto a pose to insert above it, or drag onto a group header to move to the end of the group. Both deletions and edits can be undone.
-- Click "Sync" next to a group, select a source folder inside the project, review the differences, and confirm to append. Duplicates within a group are filtered by asset and clip. Different assets with the same name can coexist, and assets can be reused across groups.
+- Search by group name, pose name, or animation name. Hold Ctrl for multi-select or Shift for range select to batch rename, change speed, or toggle tracking and loop. A line shows where dragged poses will be inserted. Drag onto a group header to move them to the end of that group, or right-click and choose "Move to group". Arrow keys move the selection. Both deletions and edits can be undone.
+- Click a group name, then "Sync", select a source folder inside the project, review the differences, and confirm to append. Duplicates within a group are filtered by asset and clip. Different assets with the same name can coexist, and assets can be reused across groups.
 - Syncing preserves existing names, order, and settings. Items that are no longer in the source folder are not deleted. Source and missing markers are only for the current check; select the folder again for the next sync.
 
 ## Previews
 
 If Unity has not initialized skybox ambient lighting, APL Next updates it before capturing previews and build icons. This can make them less yellow than official 1.2.44.
 
-Select poses and click "Generate previews". When nothing is selected, it processes poses within the current search and expanded groups. In "Settings", you can generate previews for that group alone. Auto-preview is off by default; when enabled, it only processes visible items. Preparing the avatar for the first time may pause the editor for a few seconds, and you can cancel while images are generated one by one.
+Click "Generate previews" to process poses within the current search and expanded groups. With several poses selected, only those are processed. Right-click a pose or group to generate just that one. Auto-preview is in the menu on the right of the toolbar and off by default; when enabled, it only processes visible items. Preparing the avatar for the first time may pause the editor for a few seconds, and you can cancel while images are generated one by one.
 
-Switching views and opening details reuse existing images. When you close the Inspector, cancel, or a single image fails, completed images stay in the 128 MiB memory cache. Manual clearing, switching avatars or scenes, deleting the avatar, entering Play mode, and script reloads clear the cache. If you see "May be outdated", click "Regenerate".
+Switching views and opening details reuse existing images. When you close the Inspector, cancel, or a single image fails, completed images stay in the 128 MiB memory cache. Manual clearing, switching avatars or scenes, deleting the avatar, entering Play mode, and script reloads clear the cache. After a change, APL Next checks whether existing previews are still correct. Outdated ones are marked, and visible ones update by themselves while auto-preview is on. Otherwise click "Generate previews".
 
 Both previews and build-time Auto icons capture images after Modular Avatar processing and before AAO optimization. Previews are 256 pixels, and default build icons are 64 pixels. Animation paths meant only for other avatars are ignored. If a target disappears after processing, hover to view the warning. Compatibility with other stripping plugins such as VRCFury is not yet verified. Exit animation preview and Play mode first. If animation preview is active during a build, existing icons are kept.
 
 ## Moving poses to another avatar
 
-On the source component, click "Save as library", choose one, multiple, or all groups, and save it as a .asset file inside the project. It references the original animations, audio, and icons without copying assets. Select the asset to inspect the number of groups, poses, and missing items.
+In the menu on the right of the toolbar, choose "Save as library", choose one, multiple, or all groups, and save it as a .asset file inside the project. It references the original animations, audio, and icons without copying assets. Select the asset to inspect the number of groups, poses, and missing items.
 
-On the target component, click "Apply library", choose the asset, and review the differences. "Update poses" is selected by default and keeps your existing changes. To use the source version, check the corresponding pose or group info. "Copy to new group" creates a new independent group, while replacing a selected group removes the poses listed in the confirmation. Library-level toggles and menus must be chosen separately when saving and applying.
+On the target component, choose "Apply library" in the "+" menu, choose the asset, and review the differences. "Update poses" is selected by default and keeps your existing changes. To use the source version, check the corresponding pose or group info. "Copy to new group" creates a new independent group, while replacing a selected group removes the poses listed in the confirmation. Library-level toggles and menus must be chosen separately when saving and applying.
 
 When assets are missing, you can reassign or skip them. If only avatar-specific paths are missing, you can choose to ignore missing paths after confirming those curves are not needed. Regenerate previews using the target avatar after applying. Press Ctrl+Z if you need to undo.
 
-Drag the bar below the list to adjust its height. When the number of images exceeds cache capacity, visible and selected items generate first, and the rest generate as you scroll.
+Drag the bar below the poses to adjust the height. When the number of images exceeds cache capacity, visible and selected items generate first, and the rest generate as you scroll.
 
 ## Language, icons, and checks
 
-Choose the interface language at the bottom of the panel; it follows Unity by default. List or grid view, list height, and auto-preview are saved locally. Menu language in Advanced is saved with the avatar; choosing "Original English" keeps the original English output, and user-defined names are not translated. Merged groups with the same name use the menu language of the first component. Expand presets to see the target state of each toggle. The option to clear the build cache is also in Advanced.
+Choose the interface language at the bottom of the "Advanced" page; it follows Unity by default. Icon size, list height, and auto-preview are saved locally. Menu language in Advanced is saved with the avatar; choosing "Original English" keeps the original English output, and user-defined names are not translated. Merged groups with the same name use the menu language of the first component. Expand presets to see the target state of each toggle. The option to clear the build cache is also in Advanced.
 
 Open Pose details; enabling Auto icon generates icons during build. When disabled, you can assign a custom image. After generating a preview, click "Save preview as icon" and choose a new PNG inside Assets. This action turns off Auto icon. Undoing restores the previous settings while keeping the exported file.
 
