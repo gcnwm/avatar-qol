@@ -227,19 +227,18 @@ function Test-DressedDelta($dir, $ref, $case) {
     }
     $names = [Text.Encoding]::UTF8.GetBytes(($labels -join [char]10))
     $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($names))
-    return $j -eq $actual.Count -and $markers -eq $(if ($case -eq 'aao') { 0 } elseif ($case -eq 'icons') { 49 } else { 33 }) -and
+    return $j -eq $actual.Count -and $markers -eq $(if ($case -eq 'aao') { 0 } elseif ($case -in 'icons','yaw') { 49 } else { 33 }) -and
         $labels.Count -eq 26 -and $digest -eq 'C4BD602984DC2861B8F61851BBDB30E6B62ED389EAE009DC7B684D0E4A878ACF'
 }
 
 function Compare-Dressed($dir, $ref) {
-    foreach ($i in 0..3) {
-        $icon = "icon-icons-P$i.png"
+    foreach ($icon in @("icon-icons-P0.png","icon-icons-P1.png","icon-icons-P2.png","icon-icons-P3.png","icon-yaw-P0.png","icon-yaw-P1.png","icon-yaw-P2.png","icon-yaw-P3.png")) {
         $hash = (Get-FileHash "$dir/$icon").Hash
         if ($hash -ne (Get-FileHash "$ref/$icon").Hash) { throw "Dressed icon mismatch $icon" }
         "$icon identical 64x64 PNG $hash" | Add-Content "$dir/dressed-comparison.log"
     }
     $failed = @()
-    foreach ($case in 'match','on','off','cache-first','cache-second','rename','aao','icons') {
+    foreach ($case in 'match','on','off','cache-first','cache-second','rename','aao','icons','yaw') {
         $hashes = foreach ($project in $dir,$ref) {
             $path = "$project/dressed-$case.txt"
             # MA appends a new random UUID to relocated bones on each build.

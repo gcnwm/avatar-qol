@@ -324,13 +324,29 @@ public static class Dressed
         copy.SetActive(true);
         copy.name = "Dressed";
         var lib = copy.GetComponentInChildren<AvatarPoseLibrary>();
-        if (name=="icons")
+        if (name=="icons" || name=="yaw")
             for (int i=0;i<4;i++)
             {
                 var pose=lib.data.categories[0].poses[i];
                 pose.autoThumbnail=true;
                 pose.animationClip=AssetDatabase.LoadAssetAtPath<AnimationClip>($"{Dir}/Arm{i}.anim");
             }
+        if (name=="yaw")
+        {
+            copy.GetComponent<Animator>().applyRootMotion=true;
+            var pose=lib.data.categories[0].poses[3];
+            var clip=Object.Instantiate(pose.animationClip);
+            var q=Quaternion.Euler(0,43,0);
+            foreach(var prefix in new[]{"MotionQ","RootQ"})
+                for(int i=0;i<4;i++)
+                    AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve("",typeof(Animator),prefix+"."+"xyzw"[i]),
+                        AnimationCurve.Constant(0,1,q[i]));
+            var settings=AnimationUtility.GetAnimationClipSettings(clip);
+            settings.keepOriginalOrientation=false;
+            settings.loopBlendOrientation=true;
+            AnimationUtility.SetAnimationClipSettings(clip,settings);
+            pose.animationClip=clip;
+        }
         lib.data.writeDefaultType = wd;
         lib.data.enableUseCache = cache;
         if (rename)
@@ -364,8 +380,8 @@ public static class Dressed
                     icons++;
                 }
             }
-            if (name=="icons") SaveIcons(desc.expressionsMenu);
-            if (name=="icons" && icons != 4) throw new InvalidOperationException("Expected four dressed icons");
+            if (name=="icons" || name=="yaw") SaveIcons(desc.expressionsMenu);
+            if ((name=="icons" || name=="yaw") && icons != 4) throw new InvalidOperationException("Expected four dressed icons");
             foreach (var layer in desc.baseAnimationLayers.Concat(desc.specialAnimationLayers))
             {
                 if (!(layer.animatorController is AnimatorController controller)) continue;
@@ -378,7 +394,7 @@ public static class Dressed
                     if (l.stateMachine) Machine(l.stateMachine);
                 }
             }
-            if (name=="icons") SampleIdle(copy.GetComponent<Animator>());
+            if (name=="icons" || name=="yaw") SampleIdle(copy.GetComponent<Animator>());
         }
         finally
         {
@@ -404,6 +420,7 @@ public static class Dressed
         Case("cache-first", WriteDefaultType.MatchAvatar, true, false, false);
         Case("cache-second", WriteDefaultType.MatchAvatar, true, false, false);
         Case("rename", WriteDefaultType.MatchAvatar, false, true, false);
+        Case("yaw", WriteDefaultType.MatchAvatar, false, false, false);
         Case("icons", WriteDefaultType.MatchAvatar, false, false, false);
         Case("aao", WriteDefaultType.MatchAvatar, false, false, true);
     }

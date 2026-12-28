@@ -406,6 +406,91 @@ namespace Zois.AvatarPoseLibrary.Tests
             return request.GetData<Color32>().ToArray();
         }
 
+        [TestCase(false,0f)]
+        [TestCase(true,0f)]
+        [TestCase(false,1f)]
+        [TestCase(true,1f)]
+        public void YawMatchesAnimationMode(bool keep, float duration)
+        {
+            HumanSetup();
+            root.transform.SetPositionAndRotation(new Vector3(14.4f,0,2),Quaternion.Euler(0,17,0));
+            var clip = Own(new AnimationClip());
+            void Bind(string property, float value, float change=0)
+            {
+                var curve = duration==0 ? new AnimationCurve(new Keyframe(0,value))
+                    : AnimationCurve.Linear(0,value,duration,value+change);
+                AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve("",typeof(Animator),property),curve);
+            }
+            root.GetComponent<Animator>().applyRootMotion=true;
+            var q = Quaternion.Euler(0,43,0);
+            for(int i=0;i<4;i++) Bind("MotionQ."+"xyzw"[i],q[i]);
+            Bind("MotionT.x",.2f);
+            Bind("MotionT.y",0);
+            Bind("MotionT.z",.3f);
+            for(int i=0;i<4;i++) Bind("RootQ."+"xyzw"[i],q[i]);
+            Bind("RootT.x",.2f);
+            Bind("RootT.y",1);
+            Bind("RootT.z",.3f);
+            Bind("Left Arm Down-Up",.4f,.009f);
+            var settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.keepOriginalOrientation=keep;
+            settings.loopBlendOrientation=true;
+            AnimationUtility.SetAnimationClipSettings(clip,settings);
+            Assert.AreEqual(duration,clip.length);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var type = typeof(ThumbnailGenerator);
+            (Matrix4x4[], Color32[]) Capture(bool reference)
+            {
+                var copy = Object.Instantiate(root);
+                try
+                {
+                    using var generator = new ThumbnailGenerator(copy,256);
+                    var camera = (Camera)type.GetField("camera",flags).GetValue(generator);
+                    Matrix4x4[] matrices=null;
+                    void Record(Camera c)
+                    {
+                        if (c==camera) matrices=copy.GetComponentsInChildren<Transform>(true)
+                            .Select(t=>t.localToWorldMatrix).ToArray();
+                    }
+                    Camera.onPreCull+=Record;
+                    try
+                    {
+                        if (!reference)
+                        {
+                            var texture=Own(generator.Capture(clip,lens));
+                            Assert.AreEqual(root.transform.position,copy.transform.position);
+                            Assert.AreEqual(root.transform.rotation,copy.transform.rotation);
+                            return (matrices,texture.GetPixels32());
+                        }
+                        copy.SetActive(true);
+                        AnimationMode.StartAnimationMode();
+                        try
+                        {
+                            AnimationMode.BeginSampling();
+                            try { AnimationMode.SampleAnimationClip(copy,clip,0); }
+                            finally { AnimationMode.EndSampling(); }
+                            type.GetMethod("ApplyCameraPos",flags).Invoke(generator,new object[]{lens});
+                            camera.Render();
+                            return (matrices,Own((Texture2D)type.GetMethod("ReadRenderTextureToTexture2D",System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null,new object[]{camera.targetTexture})).GetPixels32());
+                        }
+                        finally { AnimationMode.StopAnimationMode(); }
+                    }
+                    finally { Camera.onPreCull-=Record; }
+                }
+                finally { Object.DestroyImmediate(copy); }
+            }
+            var (expected,pixels)=Capture(true);
+            var (actual,icon)=Capture(false);
+            var diff=pixels.Zip(icon,(x,y)=>!x.Equals(y)).Count(x=>x);
+            var bones=expected.Zip(actual,(x,y)=>x!=y).Count(x=>x);
+            Log($"yaw keep={keep} length={duration} root={expected[0].rotation.eulerAngles}/{actual[0].rotation.eulerAngles} position={expected[0].GetColumn(3)}/{actual[0].GetColumn(3)} transforms={bones}/{expected.Length} pixels={diff}");
+            Assert.AreEqual(expected.Length,actual.Length);
+            var preview=Pixels(Service.Render(avatar,lens,new[]{clip})[0]);
+            Assert.Zero(pixels.Zip(preview,(x,y)=>!x.Equals(y)).Count(x=>x),"preview");
+            Assert.Zero(bones);
+            Assert.Zero(diff);
+        }
+
         Color32[] Single(AnimationClip clip)
         {
             var copy = Object.Instantiate(root);
@@ -421,7 +506,7 @@ namespace Zois.AvatarPoseLibrary.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void LimbPixelsMatchIndependentCaptures(bool graph)
+        public void LimbPixelsMatchIndependentCaptures(bool musclesOnly)
         {
             HumanSetup();
             var limb = root.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.LeftUpperArm);
@@ -439,7 +524,7 @@ namespace Zois.AvatarPoseLibrary.Tests
                 foreach(var binding in AnimationUtility.GetCurveBindings(c))
                     if(binding.type==typeof(Animator) && binding.propertyName.Contains(" ") && binding.propertyName!="Left Arm Down-Up")
                         AnimationUtility.SetEditorCurve(c,binding,null);
-                if (!graph) AnimationUtility.SetEditorCurve(c,EditorCurveBinding.FloatCurve("Face",typeof(SkinnedMeshRenderer),
+                if (!musclesOnly) AnimationUtility.SetEditorCurve(c,EditorCurveBinding.FloatCurve("Face",typeof(SkinnedMeshRenderer),
                     "material._Color.r"),AnimationCurve.Constant(0,1,.6f));
                 AnimationUtility.SetEditorCurve(c,EditorCurveBinding.FloatCurve("",typeof(Animator),
                     "LeftHand.Index.1 Stretched"),AnimationCurve.Constant(0,1,.4f));
@@ -460,10 +545,7 @@ namespace Zois.AvatarPoseLibrary.Tests
                 var links = new ShapeLinks();
                 links.Read(copy);
                 using var generator = new ThumbnailGenerator(copy,256,links);
-                generator.BeginBatch();
-                var method = typeof(ThumbnailGenerator).GetMethod("CanSampleWithPlayableGraph",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
-                Assert.AreEqual(graph,method.Invoke(generator,new object[]{AnimationUtility.GetCurveBindings(clips[0]),AnimationUtility.GetObjectReferenceCurveBindings(clips[0])}));
-                generator.EndBatch();
+
                 Assert.IsFalse(copy.transform.Find("Sleeve").GetComponent<SkinnedMeshRenderer>().forceMatrixRecalculationPerRender);
                 generator.CaptureBatchReadable(clips,lens,(i,t)=>build[i]=Own(t),(i,e)=>throw e);
             }
@@ -483,10 +565,10 @@ namespace Zois.AvatarPoseLibrary.Tests
                     if(!a[j].Equals(expected[j])) dp++;
                     if(!c[j].Equals(expected[j])) db++;
                 }
-                if(i<3 || i>=128) Log($"limb graph={graph} index={i} previewDiff={dp} buildDiff={db}");
+                if(i<3 || i>=128) Log($"limb musclesOnly={musclesOnly} index={i} previewDiff={dp} buildDiff={db}");
                 p+=dp; b+=db;
             }
-            Log($"limb graph={graph} previewMs={previewMs:F2} buildMs={buildMs:F2} previewDiff={p} buildDiff={b}");
+            Log($"limb musclesOnly={musclesOnly} previewMs={previewMs:F2} buildMs={buildMs:F2} previewDiff={p} buildDiff={b}");
             Assert.Zero(p+b);
         }
 
