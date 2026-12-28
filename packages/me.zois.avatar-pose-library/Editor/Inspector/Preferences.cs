@@ -38,6 +38,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 }
                 else Locate(issue);
             }
+            if(GUILayout.Button(Strings.Done,EditorStyles.miniButton)) Later(()=>issues=null);
         }
 
         void Locate(BuildChecks.Issue issue)
@@ -50,10 +51,10 @@ namespace com.hhotatea.avatar_pose_library.editor
                 query="";
                 collapsed.Remove(issue.group);
                 Reindex();
-                current=focus=issue.group;
-                groupOptions=issue.pose==null;
+                SelectGroup(issue.group);
+                focus=current;
                 int index=rows.FindIndex(r=>r.pose==issue.pose && r.group==current);
-                if(!groupOptions && index>=0)Select(index,false,false);
+                if(issue.pose!=null && index>=0){Select(index,false,false);reveal=index;}
             });
         }
 
@@ -68,7 +69,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             Fields(serializedObject.FindProperty("data"),"debugForceBuildError");
             bool verbose=AplLog.Verbose;
-            if(EditorGUILayout.ToggleLeft(Get("Verbose"),verbose)!=verbose) AplLog.Verbose=!verbose;
+            if(EditorGUILayout.Toggle(Get("Verbose"),verbose)!=verbose) AplLog.Verbose=!verbose;
             if(GUILayout.Button(Get("CopyDiagnostics"))) Later(()=>{
                 EditorGUIUtility.systemCopyBuffer=AplLog.Report(Library);
                 notice=Get("Copied");

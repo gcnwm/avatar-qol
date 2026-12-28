@@ -316,6 +316,7 @@ namespace Zois.AvatarPoseLibrary.Tests
                 poses=Enumerable.Range(0,50).Select(i=>new PoseEntry{name="姿势 "+i}).ToList()});
             string before=EditorJsonUtility.ToJson(library);
             InspectorProbe.Measure(library);
+            InspectorProbe.Sticky(library);
             Assert.AreEqual(before,EditorJsonUtility.ToJson(library));
             var clip=Clip("Pose");
             foreach(var p in library.data.categories.SelectMany(g=>g.poses)) p.animationClip=clip;

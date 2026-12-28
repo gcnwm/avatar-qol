@@ -46,8 +46,6 @@ namespace Zois.AvatarPoseLibrary
         internal static string Failed => AplText.Get("Failed");
         internal static string Warning => AplText.Get("Warning");
         internal static string Stale => AplText.Get("Stale");
-        internal static string Ready => AplText.Get("Ready");
-        internal static string Locate => AplText.Get("Locate");
         internal static string Match => AplText.Get("Match");
         internal static string On => AplText.Get("On");
         internal static string Off => AplText.Get("Off");
@@ -62,12 +60,8 @@ namespace Zois.AvatarPoseLibrary
         internal static string Details => AplText.Get("Details");
         internal static string Tracking => AplText.Get("enableTrackingParam");
         internal static string LocateClip => AplText.Get("LocateClip");
-        internal static string Batch => AplText.Get("Batch");
         internal static string Deselect => AplText.Get("Deselect");
         internal static string Rename => AplText.Get("Rename");
-        internal static string SetSpeed => AplText.Get("SetSpeed");
-        internal static string EnableAll => AplText.Get("EnableAll");
-        internal static string DisableAll => AplText.Get("DisableAll");
         internal static string Welcome => AplText.Get("Welcome");
         internal static string Initialize => AplText.Get("Initialize");
         internal static string Advanced => AplText.Get("Advanced");
@@ -81,8 +75,6 @@ namespace Zois.AvatarPoseLibrary
         internal static string Clear => AplText.Get("Clear");
         internal static string Auto => AplText.Get("Auto");
         internal static string Playing => AplText.Get("Playing");
-        internal static string List => AplText.Get("List");
-        internal static string Grid => AplText.Get("Grid");
         internal static string SelectAll => AplText.Get("SelectAll");
         internal static string Expand => AplText.Get("Expand");
         internal static string Collapse => AplText.Get("Collapse");
@@ -91,7 +83,6 @@ namespace Zois.AvatarPoseLibrary
         internal static string Edit => AplText.Get("Edit");
         internal static string Loose => AplText.Get("Loose");
         internal static string Selected(int n) => AplText.Get("Selected", n);
-        internal static string Title(int n) => AplText.Get("Title", n);
         internal static string Progress(int n,int total) => AplText.Get("Progress", n, total);
         internal static string Processed(int n) => AplText.Get("Processed", n);
         internal static string Changes(int n,int missing) => AplText.Get("Changes", n, missing);

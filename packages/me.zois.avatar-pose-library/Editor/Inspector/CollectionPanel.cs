@@ -28,6 +28,13 @@ namespace com.hhotatea.avatar_pose_library.editor
             if(included.Count==0) included.UnionWith(Data.categories);
         }
 
+        void BeginApply()
+        {
+            panel=2;
+            comparison=null;
+            collection=null;
+        }
+
         void Choices(IEnumerable<string> keys,HashSet<string> set)
         {
             showOptions=EditorGUILayout.Foldout(showOptions,AplText.Get("CollectionPanel1"),true);
@@ -39,14 +46,7 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         bool CollectionPanel()
         {
-            if(panel==0)
-            {
-                GUILayout.BeginHorizontal();
-                if(GUILayout.Button(AplText.Get("CollectionPanel2"))) Later(BeginSave);
-                if(GUILayout.Button(AplText.Get("CollectionPanel3"))) Later(()=>{panel=2;comparison=null;collection=null;});
-                GUILayout.EndHorizontal();
-                return false;
-            }
+            if(panel==0) return false;
             if(notice!="") EditorGUILayout.HelpBox(notice,MessageType.None);
             if(GUILayout.Button(AplText.Get("CollectionPanel4"))) {panel=0;return true;}
             if(panel==1)

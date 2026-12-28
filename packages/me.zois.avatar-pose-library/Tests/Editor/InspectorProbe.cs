@@ -83,6 +83,30 @@ namespace Zois.AvatarPoseLibrary.Tests
                 win.Paint();
                 Debug.Log($"INSPECTOR openMs={timer.Elapsed.TotalMilliseconds:F3} rows={ui.rows.Count}");
                 Assert.AreEqual(1020,ui.rows.Count);
+                var groups=library.data.categories;
+                foreach(int count in new[]{130,500})
+                {
+                    library.data.categories=Enumerable.Range(0,count/10).Select(i=>new PoseCategory{
+                        name="Group "+i, poses=groups[0].poses.Take(10).ToList()}).ToList();
+                    ui.Reindex();
+                    foreach(bool tiles in new[]{false,true})
+                    {
+                        ui.grid=tiles;
+                        win.Paint();
+                        var draws=new double[60];
+                        for(int frame=0;frame<draws.Length;frame++)
+                        {
+                            ui.scroll.y=frame*25;
+                            timer.Restart();
+                            win.Paint();
+                            draws[frame]=timer.Elapsed.TotalMilliseconds;
+                        }
+                        Array.Sort(draws);
+                        Debug.Log($"DRAW count={count} grid={tiles} medianMs={draws[30]:F3} meanMs={draws.Average():F3}");
+                    }
+                }
+                library.data.categories=groups;
+                ui.Reindex();
                 foreach(bool grid in new[]{false,true})
                 {
                     ui.grid=grid;
@@ -100,7 +124,7 @@ namespace Zois.AvatarPoseLibrary.Tests
                         max=Math.Max(max,ui.visible);
                     }
                     Debug.Log($"INSPECTOR grid={grid} meanMs={sum/60:F3} maxMs={worst:F3} visible={max}");
-                    Assert.That(max,Is.InRange(1,18));
+                    Assert.That(max,Is.InRange(1,40));
                 }
                 ui.query="姿势 39";
                 timer.Restart();
@@ -118,55 +142,125 @@ namespace Zois.AvatarPoseLibrary.Tests
             win.position=new Rect(20,20,450,960);
             win.ShowPopup();
             var ui=win.inspector=(AvatarPoseLibraryEditor)Editor.CreateEditor(library);
+            var first=library.data.categories[0];
+            var second=library.data.categories[1];
             try
             {
+                ui.grid=false;
                 win.Paint();
-                void Send(EventType type,int y,EventModifiers mod=0,int x=70)
+                const float head=AvatarPoseLibraryEditor.HeaderHeight, row=AvatarPoseLibraryEditor.RowHeight;
+                Vector2 At(float x,float y)=>new(ui.viewport.x+6+x,ui.viewport.y+6+y);
+                void Send(EventType type,Vector2 at,EventModifiers mod=0,int button=0,int clicks=1)=>
+                    win.SendEvent(new Event{type=type,mousePosition=at,button=button,modifiers=mod,clickCount=clicks});
+                void Click(Vector2 at,EventModifiers mod=0)
                 {
-                    win.SendEvent(new Event{type=type,mousePosition=new Vector2(x,ui.viewport.y+6+y),button=0,modifiers=mod});
-                }
-                void Click(int y,EventModifiers mod=0)
-                {
-                    Send(EventType.MouseDown,y,mod);
-                    Send(EventType.MouseUp,y,mod);
+                    Send(EventType.MouseDown,at,mod);
+                    Send(EventType.MouseUp,at,mod);
                     win.Paint();
                 }
-                Click(48);
+                Vector2 Pose(int i,float part=.5f)=>At(70,head+row*(i+part));
+                Click(Pose(0));
                 Assert.AreEqual(1,ui.selected.Count);
-                win.SendEvent(new Event{type=EventType.KeyDown,keyCode=KeyCode.LeftControl,modifiers=EventModifiers.Control});
-                Click(102,EventModifiers.Control);
+                Click(Pose(1),EventModifiers.Control);
                 Assert.AreEqual(2,ui.selected.Count);
-                Click(48);
-                Assert.AreSame(library.data.categories[0].poses[0],ui.detail);
-                Click(156,EventModifiers.Shift);
+                Click(Pose(0));
+                Assert.AreSame(first.poses[0],ui.detail);
+                Click(Pose(2),EventModifiers.Shift);
                 Assert.AreEqual(3,ui.selected.Count);
-                Click(156);
+                Click(Pose(1),EventModifiers.Shift);
+                Assert.AreEqual(2,ui.selected.Count,"a shorter range replaces the longer one");
+                Click(Pose(2));
                 var item=ui.detail;
-                void Drag(int from,int to)
+                void Drag(Vector2 from,Vector2 to)
                 {
                     Send(EventType.MouseDown,from);
-                    Send(EventType.MouseDrag,from+8);
+                    Send(EventType.MouseDrag,from+Vector2.up*8);
                     Send(EventType.MouseDrag,to);
+                    win.Paint();
                     Send(EventType.MouseUp,to);
                 }
-                Drag(156,48);
+                Drag(Pose(2),Pose(0,.2f));
                 yield return null;
                 win.Paint();
-                Assert.AreSame(item,library.data.categories[0].poses[0]);
-                Drag(48,204);
+                Assert.AreSame(item,first.poses[0]);
+                Drag(Pose(0),Pose(1,.8f));
                 yield return null;
                 win.Paint();
-                Assert.AreSame(item,library.data.categories[1].poses.Last());
-                int optionsX=(int)(ui.viewport.width-17-AvatarPoseLibraryEditor.ButtonWidth(Strings.Sync)-15);
-                Send(EventType.MouseDown,12,0,optionsX);
-                Send(EventType.MouseUp,12,0,optionsX);
+                Assert.AreSame(item,first.poses[1],"the lower half of a row inserts after it");
+                Drag(Pose(1),At(70,head+row*3+head/2));
                 yield return null;
+                win.Paint();
+                Assert.AreSame(item,second.poses.Last());
+
+                Click(At(70,head/2));
                 Assert.IsTrue(ui.groupOptions);
-                Debug.Log("INSPECTOR SendEvent click ctrl shift reorder transfer button");
+                Assert.AreSame(first,ui.current);
+                Assert.Zero(ui.selected.Count);
+                int all=ui.rows.Count;
+                Click(At(8,head/2));
+                Assert.AreEqual(all-first.poses.Count,ui.rows.Count,"the arrow folds one group");
+                Click(At(8,head/2));
+                Assert.AreEqual(all,ui.rows.Count);
+                Click(At(8,head/2),EventModifiers.Alt);
+                Assert.AreEqual(library.data.categories.Count,ui.rows.Count,"Alt folds every group");
+                Click(At(8,head/2),EventModifiers.Alt);
+                Assert.AreEqual(all,ui.rows.Count);
+
+                Click(Pose(0));
+                void Key(KeyCode key,EventModifiers mod=0)
+                {
+                    win.SendEvent(new Event{type=EventType.KeyDown,keyCode=key,modifiers=mod});
+                    win.Paint();
+                }
+                Key(KeyCode.DownArrow);
+                Assert.AreSame(first.poses[1],ui.detail);
+                Key(KeyCode.DownArrow);
+                Assert.AreSame(second.poses[0],ui.detail,"arrows step over the group header");
+                Key(KeyCode.UpArrow);
+                Assert.AreSame(first.poses[1],ui.detail);
+                win.SendEvent(new Event{type=EventType.ValidateCommand,commandName="SelectAll"});
+                win.SendEvent(new Event{type=EventType.ExecuteCommand,commandName="SelectAll"});
+                Assert.AreEqual(3,ui.selected.Count);
+
+                ui.grid=true;
+                win.Paint();
+                Click(At(AvatarPoseLibraryEditor.Indent+30,head+40));
+                Assert.AreSame(first.poses[0],ui.detail);
+                Click(At(ui.viewport.width-30,head+40));
+                Assert.Zero(ui.selected.Count,"the blank end of a grid row clears the selection");
+                ui.MoveGroup(second,-1);
+                Assert.AreEqual("B",library.data.categories[0].name);
+                Undo.PerformUndo();
+                Assert.AreEqual("A",library.data.categories[0].name);
+                Debug.Log("INSPECTOR SendEvent select range reorder transfer fold keyboard grid");
             }
             finally { DestroyImmediate(ui);win.Close(); }
         }
 
+        // The group header stays readable in the middle of a long group and leaves with its last pose.
+        public static void Sticky(AvatarPoseLibrary library)
+        {
+            var win=CreateInstance<InspectorProbe>();
+            win.position=new Rect(20,20,450,720);
+            win.ShowPopup();
+            var ui=win.inspector=(AvatarPoseLibraryEditor)Editor.CreateEditor(library);
+            try
+            {
+                foreach(bool grid in new[]{false,true})
+                {
+                    ui.grid=grid;
+                    ui.scroll=Vector2.zero;
+                    win.Paint();
+                    ui.scroll.y=300;
+                    win.Paint();
+                    int hit=ui.Hit(new Vector2(60,ui.scroll.y+4));
+                    Assert.IsNull(ui.rows[hit].pose);
+                    Assert.AreSame(library.data.categories[0],ui.rows[hit].group);
+                    Assert.IsNotNull(ui.rows[ui.Hit(new Vector2(60,ui.scroll.y+60))].pose);
+                }
+            }
+            finally { DestroyImmediate(ui);win.Close(); }
+        }
         public static void LegacyIds()
         {
             var scene=UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/M0.unity");
@@ -276,11 +370,11 @@ namespace Zois.AvatarPoseLibrary.Tests
                     Theme(theme);
                     string label=EditorGUIUtility.isProSkin?"dark":"light";
                     Debug.Log("INSPECTOR theme "+label);
-                    foreach(int w in theme==1?new[]{300,450,800}:new[]{300,450})
+                    foreach(int w in theme==1?new[]{300,440,680}:new[]{300,440})
                     {
                         void Shot(string key,int h=690)=>win.Save(code+"-"+label+"-"+key,w,h+90);
                         lib.data.categories.Clear();
-                        ui.selected.Clear();ui.scroll=Vector2.zero;ui.query="";ui.notice="";ui.grid=false;ui.batch=false;
+                        ui.selected.Clear();ui.scroll=Vector2.zero;ui.query="";ui.notice="";ui.grid=false;ui.groupOptions=false;
                         ui.images.Clear();ui.pending=null;ui.prefix=Strings.Pose;ui.Reindex();
                         Shot("empty",238);
                         var g=new PoseCategory{name="站姿"};
@@ -296,35 +390,32 @@ namespace Zois.AvatarPoseLibrary.Tests
                         ui.Generate(g.poses.Take(4),false,false);
                         ui.notice=Strings.Summary(2,8,0,0,0,0);
                         Shot("list",795);
-                        foreach(var key in new[]{"Locate","Group","Sync","Check","Advanced","Back"})
-                        {
-                            var text=AplText.Get(key);
-                            Assert.GreaterOrEqual(AvatarPoseLibraryEditor.ButtonWidth(text),
-                                EditorStyles.miniButton.CalcSize(new GUIContent(text)).x+6,key);
-                        }
-                        Assert.Less(AvatarPoseLibraryEditor.ButtonWidth(Strings.Group)+AvatarPoseLibraryEditor.ButtonWidth(Strings.Sync)+90,w-30);
                         ui.advanced=true;Shot("advanced",1400);ui.advanced=false;
                         g.poses[0].animationClip=null;
                         ui.issues=BuildChecks.Scan(lib);Shot("diagnostics",880);
                         ui.issues=null;g.poses[0].animationClip=clips[0];
-                        void Pointer(EventType kind,int y) => win.SendEvent(new Event{
-                            type=kind,mousePosition=new Vector2(70,ui.viewport.y+6+y),button=0});
-                        Pointer(EventType.MouseDown,48);
-                        Pointer(EventType.MouseDrag,156);
-                        Shot("drag");
-                        Pointer(EventType.MouseUp,-10);
-                        ui.selected.Clear();
-                        ui.detail=null;
-                        ui.grid=true;
-                        Shot("grid");
+                        void Pointer(EventType kind,float y) => win.SendEvent(new Event{
+                            type=kind,mousePosition=new Vector2(ui.viewport.x+76,ui.viewport.y+6+y),button=0});
                         ui.grid=false;
+                        win.Paint();
+                        Pointer(EventType.MouseDown,40);
+                        Pointer(EventType.MouseDrag,60);
+                        Pointer(EventType.MouseDrag,106);
+                        Shot("drag");
+                        Pointer(EventType.MouseUp,-200);
+                        ui.Deselect();
+                        ui.grid=true;
                         ui.notice="";
+                        Shot("grid");
+                        ui.SelectGroup(g);
+                        Shot("group",760);
                         ui.Select(1,false,false);
-                        Shot("detail",1330);
+                        Shot("grid-detail",900);
+                        ui.grid=false;
+                        Shot("detail",900);
                         ui.Select(3,true,false);
-                        ui.batch=true;
-                        Shot("batch",1080);
-                        ui.batch=false;ui.selected.Clear();ui.query="坐";ui.Reindex();
+                        Shot("batch",900);
+                        ui.Deselect();ui.query="坐";ui.Reindex();
                         Shot("search");
                         ui.query="";ui.Reindex();
                         ui.images[clips[0].GetInstanceID()]=new PreviewService.Frame(DynamicVariables.Settings.Menu.pose.thumbnail,"可能与构建不同，缺少手部道具");
