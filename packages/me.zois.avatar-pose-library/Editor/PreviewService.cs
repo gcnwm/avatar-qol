@@ -1197,6 +1197,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             try
             {
                 var next = Fingerprint(avatar.gameObject);
+                ThumbnailGenerator.EnsureAmbient();
                 var currentLighting = SceneLighting();
                 if (refresh || next != fingerprint || currentLighting != lighting) Reset();
                 lighting = currentLighting;
@@ -1244,7 +1245,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         }
                         if (!batchStarted)
                         {
-                            cachedGenerator.BeginBatch();
+                            cachedGenerator.BeginBatch(environmentReady: true);
                             batchStarted = true;
                         }
                         var image = cachedGenerator.CaptureGpuInBatch(clip, camera, floatBindings, objBindings);

@@ -332,7 +332,25 @@ namespace com.hhotatea.avatar_pose_library.logic
             return true;
         }
 
-        internal void BeginBatch()
+        static bool HasAmbientEnergy()
+        {
+            // The constant band represents average radiance. Higher bands can survive play-mode entry.
+            var probe = RenderSettings.ambientProbe;
+            return probe[0,0] != 0 || probe[1,0] != 0 || probe[2,0] != 0;
+        }
+
+        internal static void EnsureAmbient()
+        {
+            if (RenderSettings.ambientMode != AmbientMode.Skybox || !RenderSettings.skybox ||
+                RenderSettings.ambientIntensity <= 0 || Lightmapping.lightingDataAsset ||
+                HasAmbientEnergy()) return;
+            DynamicGI.UpdateEnvironment();
+            // Play-mode entry can defer the skybox probe until GPU readback completes.
+            if (!HasAmbientEnergy())
+                AsyncGPUReadback.WaitAllRequests();
+        }
+
+        internal void BeginBatch(bool environmentReady = false)
         {
             if (inBatch || avatarGO == null) return;
             if (AnimationMode.InAnimationMode()) throw new InvalidOperationException(AplText.Get("ThumbnailGenerator2"));
@@ -342,6 +360,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 RestoreTargetedInBatch();
                 dirtyState = false;
             }
+            if (!environmentReady) EnsureAmbient();
             avatarGO.SetActive(true);
             hasLinks = links != null && links.HasLinks;
 

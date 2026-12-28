@@ -682,14 +682,76 @@ namespace Zois.AvatarPoseLibrary.Tests
         }
 
         [Test]
+        public void SkyboxAmbientMatchesUpdatedEnvironment()
+        {
+            var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var previous=RenderSettings.ambientProbe;
+            var modeBefore=RenderSettings.ambientMode;
+            var intensity=RenderSettings.ambientIntensity;
+            var color=RenderSettings.ambientLight;
+            try
+            {
+                foreach(var renderer in root.GetComponentsInChildren<Renderer>())
+                {
+                    var mat=Own(new Material(Shader.Find("Standard")));
+                    renderer.sharedMaterial=mat;
+                }
+                var clip=Pose(20);
+                Assert.IsTrue(RenderSettings.skybox);
+                RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Skybox;
+                RenderSettings.ambientProbe=default;
+                var dirty=scene.isDirty;
+                var before=Single(clip);
+                var first=RenderSettings.ambientProbe;
+                DynamicGI.UpdateEnvironment();
+                var expected=Single(clip);
+                var probe=RenderSettings.ambientProbe;
+                int diff=before.Zip(expected,(a,b)=>!a.Equals(b)).Count(x=>x);
+                Log($"ambient first={first[0,0]} updated={probe[0,0]},{probe[1,0]},{probe[2,0]} pixels={diff} dirty={dirty}/{scene.isDirty}");
+                Assert.Greater(probe[0,0],0);
+                Assert.Zero(diff);
+                Assert.AreEqual(dirty,scene.isDirty);
+                RenderSettings.ambientProbe=default;
+                var preview=Pixels(Service.Render(avatar,lens,new[]{clip})[0]);
+                Log($"ambient preview diff={preview.Zip(expected,(x,y)=>!x.Equals(y)).Count(x=>x)} center={expected[32896]}/{preview[32896]}");
+                Assert.True(expected.SequenceEqual(preview));
+                foreach(var mode in new[]{UnityEngine.Rendering.AmbientMode.Flat,UnityEngine.Rendering.AmbientMode.Trilight,UnityEngine.Rendering.AmbientMode.Skybox})
+                {
+                    RenderSettings.ambientMode=mode;
+                    RenderSettings.ambientLight=Color.black;
+                    RenderSettings.ambientIntensity=0;
+                    RenderSettings.ambientProbe=default;
+                    var untouched=RenderSettings.ambientProbe;
+                    var black=Single(clip);
+                    Assert.AreEqual(untouched,RenderSettings.ambientProbe,mode.ToString());
+                    Assert.True(black.SequenceEqual(Pixels(Service.Render(avatar,lens,new[]{clip})[0])));
+                }
+            }
+            finally
+            {
+                Service.Clear();
+                RenderSettings.ambientLight=color;
+                RenderSettings.ambientMode=modeBefore;
+                RenderSettings.ambientIntensity=intensity;
+                RenderSettings.ambientProbe=previous;
+            }
+        }
+
+        [Test]
         public void LitPreviewTracksSceneLight()
         {
             var light = Own(new GameObject("Sun")).AddComponent<Light>();
             light.type = LightType.Directional;
             light.transform.rotation = Quaternion.Euler(25,180,0);
             light.intensity = 2;
+            var standard=Own(new Material(Shader.Find("Standard")));
+            // Flat faces isolate lighting changes from interpolated sphere normals.
+            var cube=Own(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            foreach(var filter in root.GetComponentsInChildren<MeshFilter>())
+                filter.sharedMesh=cube.GetComponent<MeshFilter>().sharedMesh;
+            cube.SetActive(false);
             foreach(var renderer in root.GetComponentsInChildren<Renderer>())
-                renderer.sharedMaterial = Own(new Material(Shader.Find("Standard")));
+                renderer.sharedMaterial=standard;
             var clip = Pose(20);
             Color32[] Photo() => Pixels(Service.Render(avatar,lens,new[]{clip})[0]);
             var before = Single(clip);
@@ -699,6 +761,10 @@ namespace Zois.AvatarPoseLibrary.Tests
             var after = Single(clip);
             var second = Photo();
             Log($"lighting mismatch={before.Where((c,i)=>!first[i].Equals(c)).Count()}/{after.Where((c,i)=>!second[i].Equals(c)).Count()} center={before[32896]}/{first[32896]} {after[32896]}/{second[32896]}");
+            foreach(int i in Enumerable.Range(0,before.Length).Where(i=>!before[i].Equals(first[i])).Take(4))
+                Log($"lit mismatch {i} {before[i]} {first[i]}");
+            foreach(int i in Enumerable.Range(0,after.Length).Where(i=>!after[i].Equals(second[i])).Take(4))
+                Log($"lit mismatch after {i} {after[i]} {second[i]}");
             Assert.IsFalse(before.SequenceEqual(after));
             Assert.IsTrue(first.SequenceEqual(before) && second.SequenceEqual(after));
             light.enabled = false;
@@ -1092,8 +1158,8 @@ namespace Zois.AvatarPoseLibrary.Tests
                     EditorCurveBinding.FloatCurve(bodyPath, typeof(MeshRenderer), "material._Color." + c),
                     AnimationCurve.Constant(0, 1, c == 'b' ? 0 : 1));
 
-            // 2. Light intensity & enabled animation (with a lit sphere so it affects pixels)
-            var litObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            // 2. Light intensity & enabled animation (with a lit cube so it affects pixels)
+            var litObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
             litObj.name = "LitSphere";
             litObj.transform.SetParent(root.transform, false);
             litObj.transform.localPosition = new Vector3(0, 1.15f, 0.25f);
@@ -1168,6 +1234,7 @@ namespace Zois.AvatarPoseLibrary.Tests
             var batch = Service.Render(avatar, lens, new[] { plain, matClip, plain2, lightClip, plain3, constraintClip, plain4, miscClip, plain5 });
 
             int Diff(Texture2D tex) => Pixels(tex).Zip(baseline, (a, b) => a.Equals(b) ? 0 : 1).Sum();
+            Log($"property baseline diff={Diff(batch[0])}/{Diff(batch[2])}");
             Assert.Greater(Diff(batch[1]), 100, "material._Color animation must visibly affect its own frame");
             Assert.Zero(Diff(batch[2]), "material._Color must not leak into the following pose");
             Assert.Zero(Diff(batch[4]), "Light animation must not leak into the following pose");

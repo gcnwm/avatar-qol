@@ -63,6 +63,8 @@ After switching packages or rolling back, if **CS2001** points to a source file 
 
 ## Previews
 
+If Unity has not initialized skybox ambient lighting, APL Next updates it before capturing previews and build icons. This can make them less yellow than official 1.2.44.
+
 Select poses and click "Generate previews". When nothing is selected, it processes poses within the current search and expanded groups. In "Settings", you can generate previews for that group alone. Auto-preview is off by default; when enabled, it only processes visible items. Preparing the avatar for the first time may pause the editor for a few seconds, and you can cancel while images are generated one by one.
 
 Switching views and opening details reuse existing images. When you close the Inspector, cancel, or a single image fails, completed images stay in the 128 MiB memory cache. Manual clearing, switching avatars or scenes, deleting the avatar, entering Play mode, and script reloads clear the cache. If you see "May be outdated", click "Regenerate".

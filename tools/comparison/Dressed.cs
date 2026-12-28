@@ -413,6 +413,7 @@ public static class Dressed
         Debug.Log("DRESSED MSAA=4");
         Comparison.ReferenceSettings();
         root = EditorSceneManager.OpenScene(Dir + "/Dressed.unity").GetRootGameObjects().Single();
+        DynamicGI.UpdateEnvironment();
         root.SetActive(false);
         Case("match", WriteDefaultType.MatchAvatar, false, false, false);
         Case("on", WriteDefaultType.OverrideTrue, false, false, false);
