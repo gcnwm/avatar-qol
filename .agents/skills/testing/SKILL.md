@@ -43,7 +43,7 @@ Median times on a synthetic humanoid avatar without AAO, in milliseconds. Each s
 | 200 | 192 | 1,071 |
 | 500 | 359 | 2,079 |
 
-Run "Timing -Sizes 50,100,200,500" with tools/check.ps1. Measure.cs renders distinct muscle clips in batches of up to 128, clears the preview cache, then times the build in the same process. Exclude editor startup. Compare the seven dressed cases as well as the six original snapshots. Keep the raw files and review delta-*.txt for the menu and duration-marker differences.
+Run "Timing -Sizes 50,100,200,500" with tools/check.ps1. Measure.cs renders distinct muscle clips in batches of up to 128, clears the preview cache, then times the build in the same process. Exclude editor startup. Compare the seven dressed cases as well as the six original snapshots. Keep the raw files and review delta-*.txt for the menu, duration-marker and material-swap differences.
 
 ## How to report results
 

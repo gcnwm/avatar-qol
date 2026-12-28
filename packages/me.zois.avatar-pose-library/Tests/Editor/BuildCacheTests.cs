@@ -3,10 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using com.hhotatea.avatar_pose_library.editor;
 using com.hhotatea.avatar_pose_library.model;
-using nadena.dev.ndmf;
 using NUnit.Framework;
 using UnityEditor;
-using UnityEditor.Animations;
 using UnityEngine;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
@@ -70,7 +68,7 @@ namespace Zois.AvatarPoseLibrary.Tests
             Assert.AreEqual(20f, Shape(Build(), state), 1e-3f);
             var clip = state == "Before_1" ? pose.beforeAnimationClip
                 : state == "After_1" ? pose.afterAnimationClip : pose.animationClip;
-            SetShape(clip, 70f);
+            BuildFixture.SetShape(clip, "Smile", 70f);
             if (save)
             {
                 EditorUtility.SetDirty(clip);
@@ -107,37 +105,23 @@ namespace Zois.AvatarPoseLibrary.Tests
         AnimationClip Clip(string name)
         {
             var clip = new AnimationClip { name = name };
-            SetShape(clip, 20f);
+            BuildFixture.SetShape(clip, "Smile", 20f);
             AssetDatabase.CreateAsset(clip, $"{folder}/{name}.anim");
             AssetDatabase.SaveAssets();
             return clip;
         }
 
-        static readonly EditorCurveBinding Binding =
-            EditorCurveBinding.FloatCurve("Face", typeof(SkinnedMeshRenderer), "blendShape.Smile");
-
-        static void SetShape(AnimationClip clip, float value) =>
-            AnimationUtility.SetEditorCurve(clip, Binding, AnimationCurve.Constant(0f, 1f, value));
-
-        VRCAvatarDescriptor Build()
+        GameObject Build()
         {
-            var copy = Object.Instantiate(root);
+            var copy = BuildFixture.Build(root);
             owned.Add(copy);
-            using (new OverrideTemporaryDirectoryScope(null)) AvatarProcessor.ProcessAvatar(copy);
-            return copy.GetComponent<VRCAvatarDescriptor>();
+            return copy;
         }
 
-        static float Shape(VRCAvatarDescriptor avatar, string state)
-        {
-            var fx = (AnimatorController)avatar.baseAnimationLayers
-                .Single(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController;
-            var clip = (AnimationClip)fx.layers
-                .Single(l => l.name.StartsWith(ConstVariables.FxAnimatorPrefix + "_", StringComparison.Ordinal))
-                .stateMachine.states.Single(s => s.state.name == state).state.motion;
-            return AnimationUtility.GetEditorCurve(clip, Binding).Evaluate(0f);
-        }
+        static float Shape(GameObject avatar, string state) => AnimationUtility.GetEditorCurve(
+            BuildFixture.Motion(avatar, state), BuildFixture.Shape("Smile")).Evaluate(0f);
 
-        static List<string> Labels(VRCAvatarDescriptor avatar)
+        static List<string> Labels(GameObject avatar)
         {
             var labels = new List<string>();
             void Read(VRCExpressionsMenu menu)
@@ -149,7 +133,7 @@ namespace Zois.AvatarPoseLibrary.Tests
                     Read(control.subMenu);
                 }
             }
-            Read(avatar.expressionsMenu);
+            Read(avatar.GetComponent<VRCAvatarDescriptor>().expressionsMenu);
             return labels;
         }
     }

@@ -14,7 +14,7 @@ When `parameterOverride` is empty, the parameter name comes from the SHA-256 of 
 - Do not rename, retype, or reorder existing fields.
 - Do not include new fields in the calculation. The calculation entry point is the fixed legacy structure in `ParameterModel`.
 - Map default icons to our own icons only during display and build, and keep the original GUID and fileID in serialization.
-- After changes, parameter names in comparison tests must match one by one, and build snapshots must be byte-for-byte identical.
+- After changes, parameter names in comparison tests must match one by one, and build snapshots must be byte-for-byte identical. The only exceptions are the differences that `Test-DressedDelta` in `tools/Checks.psm1` lists.
 
 ## Script identity
 

@@ -95,7 +95,9 @@ namespace com.hhotatea.avatar_pose_library.logic
             public readonly bool[] FxHasKeys;
             public readonly bool IsMove;
             public readonly bool HasMotionTY;
-            public readonly bool HasObjectCurves;
+            public readonly EditorCurveBinding[] ObjectBindings;
+            public readonly ObjectReferenceKeyframe[][] ObjectCurves;
+            public bool HasObjectCurves => ObjectBindings.Length > 0;
             public readonly float AnimTime;
 
             public ClipAnalysis(AnimationClip clip)
@@ -104,7 +106,8 @@ namespace com.hhotatea.avatar_pose_library.logic
                 Name = clip.name;
                 Settings = AnimationUtility.GetAnimationClipSettings(clip);
                 AllBindings = AnimationUtility.GetCurveBindings(clip);
-                HasObjectCurves = AnimationUtility.GetObjectReferenceCurveBindings(clip).Length > 0;
+                ObjectBindings = AnimationUtility.GetObjectReferenceCurveBindings(clip);
+                ObjectCurves = ObjectBindings.Select(binding => AnimationUtility.GetObjectReferenceCurve(clip, binding)).ToArray();
                 int count = AllBindings.Length;
                 AllCurves = new AnimationCurve[count];
 
@@ -181,6 +184,14 @@ namespace com.hhotatea.avatar_pose_library.logic
                         fxT0.Add(t0);
                         fxT1.Add(t1);
                         fxHasKeys.Add(hasKeys);
+                    }
+                }
+
+                foreach (var keys in ObjectCurves)
+                {
+                    foreach (var key in keys)
+                    {
+                        if (key.time > animTime) animTime = key.time;
                     }
                 }
 
@@ -424,6 +435,10 @@ namespace com.hhotatea.avatar_pose_library.logic
                 result.wrapMode = WrapMode.Default;
             }
             AnimationUtility.SetAnimationClipSettings(result, settings);
+            if (part == AnimationPart.Fx && analysis.HasObjectCurves)
+            {
+                AnimationUtility.SetObjectReferenceCurves(result, analysis.ObjectBindings, analysis.ObjectCurves);
+            }
 
             EditorCurveBinding[] srcBindings;
             AnimationCurve[] srcCurves;
@@ -927,6 +942,15 @@ namespace com.hhotatea.avatar_pose_library.logic
                 AnimationUtility.SetEditorCurves(result, outBindings.ToArray(), outCurves.ToArray());
             }
 
+            foreach (var binding in AnimationUtility.GetObjectReferenceCurveBindings(anim))
+            {
+                var keys = AnimationUtility.GetObjectReferenceCurve(anim, binding);
+                if (keys.Length == 0) continue;
+                var value = keys[time < 1f ? 0 : keys.Length - 1].value;
+                AnimationUtility.SetObjectReferenceCurve(result, binding,
+                    new[] { new ObjectReferenceKeyframe { time = 0f, value = value } });
+            }
+
             return result;
         }
 
@@ -1131,6 +1155,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             var bindingIndices = new Dictionary<CurveKey, int>();
             var resetBindings = new List<EditorCurveBinding>();
             var resetCurves = new List<AnimationCurve>();
+            var resetObjects = new Dictionary<CurveKey, (EditorCurveBinding binding, Object value)>();
 
             for (int a = 0; a < anims.Length; a++)
             {
@@ -1171,6 +1196,21 @@ namespace com.hhotatea.avatar_pose_library.logic
                     resetBindings.Add(binding);
                     resetCurves.Add(curve);
                 }
+
+                var objectBindings = clipCache != null
+                    ? clipCache.Get(anim).ObjectBindings
+                    : UnityEditor.AnimationUtility.GetObjectReferenceCurveBindings(anim);
+                foreach (var binding in objectBindings)
+                {
+                    var key = new CurveKey(binding.path, binding.type, binding.propertyName);
+                    if (resetObjects.ContainsKey(key)) continue;
+                    if (!UnityEditor.AnimationUtility.GetObjectReferenceValue(root, binding, out var value))
+                    {
+                        LogSkippedBinding(anim.name, binding, AplText.Get("MotionBuilder2"));
+                        continue;
+                    }
+                    resetObjects.Add(key, (binding, value));
+                }
             }
 
             if (resetBindings.Count > 0)
@@ -1179,6 +1219,11 @@ namespace com.hhotatea.avatar_pose_library.logic
                     result,
                     resetBindings.ToArray(),
                     resetCurves.ToArray());
+            }
+            foreach (var (binding, value) in resetObjects.Values)
+            {
+                UnityEditor.AnimationUtility.SetObjectReferenceCurve(result, binding,
+                    new[] { new ObjectReferenceKeyframe { time = 0f, value = value } });
             }
             return result;
         }

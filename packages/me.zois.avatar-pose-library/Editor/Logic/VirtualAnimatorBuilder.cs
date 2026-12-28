@@ -643,17 +643,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             if (anim == null) return noneMotion;
             var analysis = clipCache.Get(anim);
             string name = $"{analysis.Name}(Clone)_Fx";
-            AnimationClip fxClip;
-            if (!analysis.HasObjectCurves)
-            {
-                fxClip = new AnimationClip();
-                MotionBuilder.PopulatePartClipFromAnalysis(fxClip, analysis, MotionBuilder.AnimationPart.Fx, overrideLoop: loop, explicitName: name);
-            }
-            else
-            {
-                fxClip = anim.MakeFxAnim(loop, clipCache) as AnimationClip;
-                if (fxClip == null || fxClip == MotionBuilder.NoneAnimation) return noneMotion;
-            }
+            var fxClip = new AnimationClip();
+            MotionBuilder.PopulatePartClipFromAnalysis(fxClip, analysis, MotionBuilder.AnimationPart.Fx, overrideLoop: loop, explicitName: name);
             return WrapTransientClip(freshClipCloneCtx, fxClip);
         }
 
