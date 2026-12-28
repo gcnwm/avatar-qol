@@ -173,6 +173,18 @@ namespace Zois.AvatarPoseLibrary.Tests
             }
         }
 
+        void UseLitFaces()
+        {
+            var standard=Own(new Material(Shader.Find("Standard")));
+            // Flat faces isolate lighting changes from interpolated sphere normals.
+            var cube=Own(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            foreach(var filter in root.GetComponentsInChildren<MeshFilter>())
+                filter.sharedMesh=cube.GetComponent<MeshFilter>().sharedMesh;
+            cube.SetActive(false);
+            foreach(var renderer in root.GetComponentsInChildren<Renderer>())
+                renderer.sharedMaterial=standard;
+        }
+
         AnimationClip Pose(int i)
         {
             var clip = Own(new AnimationClip { name = "Expression" + i });
@@ -691,11 +703,7 @@ namespace Zois.AvatarPoseLibrary.Tests
             var color=RenderSettings.ambientLight;
             try
             {
-                foreach(var renderer in root.GetComponentsInChildren<Renderer>())
-                {
-                    var mat=Own(new Material(Shader.Find("Standard")));
-                    renderer.sharedMaterial=mat;
-                }
+                UseLitFaces();
                 var clip=Pose(20);
                 Assert.IsTrue(RenderSettings.skybox);
                 RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Skybox;
@@ -715,6 +723,16 @@ namespace Zois.AvatarPoseLibrary.Tests
                 var preview=Pixels(Service.Render(avatar,lens,new[]{clip})[0]);
                 Log($"ambient preview diff={preview.Zip(expected,(x,y)=>!x.Equals(y)).Count(x=>x)} center={expected[32896]}/{preview[32896]}");
                 Assert.True(expected.SequenceEqual(preview));
+                int shots=Service.Shots,bakes=Service.Bakes;
+                for(int i=0;i<3;i++)
+                {
+                    Service.NotifyAssetsChanged();
+                    Assert.True(Service.Recheck(EditorApplication.timeSinceStartup+1));
+                    Assert.False(Service.PossiblyStale);
+                    Service.Render(avatar,lens,new[]{clip});
+                }
+                Assert.AreEqual(shots,Service.Shots);
+                Assert.AreEqual(bakes,Service.Bakes);
                 foreach(var mode in new[]{UnityEngine.Rendering.AmbientMode.Flat,UnityEngine.Rendering.AmbientMode.Trilight,UnityEngine.Rendering.AmbientMode.Skybox})
                 {
                     RenderSettings.ambientMode=mode;
@@ -744,14 +762,7 @@ namespace Zois.AvatarPoseLibrary.Tests
             light.type = LightType.Directional;
             light.transform.rotation = Quaternion.Euler(25,180,0);
             light.intensity = 2;
-            var standard=Own(new Material(Shader.Find("Standard")));
-            // Flat faces isolate lighting changes from interpolated sphere normals.
-            var cube=Own(GameObject.CreatePrimitive(PrimitiveType.Cube));
-            foreach(var filter in root.GetComponentsInChildren<MeshFilter>())
-                filter.sharedMesh=cube.GetComponent<MeshFilter>().sharedMesh;
-            cube.SetActive(false);
-            foreach(var renderer in root.GetComponentsInChildren<Renderer>())
-                renderer.sharedMaterial=standard;
+            UseLitFaces();
             var clip = Pose(20);
             Color32[] Photo() => Pixels(Service.Render(avatar,lens,new[]{clip})[0]);
             var before = Single(clip);
@@ -761,10 +772,6 @@ namespace Zois.AvatarPoseLibrary.Tests
             var after = Single(clip);
             var second = Photo();
             Log($"lighting mismatch={before.Where((c,i)=>!first[i].Equals(c)).Count()}/{after.Where((c,i)=>!second[i].Equals(c)).Count()} center={before[32896]}/{first[32896]} {after[32896]}/{second[32896]}");
-            foreach(int i in Enumerable.Range(0,before.Length).Where(i=>!before[i].Equals(first[i])).Take(4))
-                Log($"lit mismatch {i} {before[i]} {first[i]}");
-            foreach(int i in Enumerable.Range(0,after.Length).Where(i=>!after[i].Equals(second[i])).Take(4))
-                Log($"lit mismatch after {i} {after[i]} {second[i]}");
             Assert.IsFalse(before.SequenceEqual(after));
             Assert.IsTrue(first.SequenceEqual(before) && second.SequenceEqual(after));
             light.enabled = false;
