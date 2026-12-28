@@ -93,15 +93,11 @@ foreach ($folder in $folders) {
     $packages[$id].versions[$v] = $pkg
     Get-FileHash $zip
 }
-Write-VpmIndex $packages "$out/index.json"
+[ordered]@{
+    name = 'zois VPM'
+    id = 'me.zois.vpm'
+    url = 'https://vpm.zois.me/index.json'
+    packages = $packages
+} | ConvertTo-Json -Depth 14 | Set-Content "$out/index.json" -Encoding utf8NoBOM
 
-}
-
-function Write-VpmIndex($packages, [string]$path) {
-    [ordered]@{
-        name = 'zois VPM'
-        id = 'me.zois.vpm'
-        url = 'https://vpm.zois.me/index.json'
-        packages = $packages
-    } | ConvertTo-Json -Depth 14 | Set-Content $path -Encoding utf8NoBOM
 }
