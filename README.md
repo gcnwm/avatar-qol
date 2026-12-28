@@ -12,6 +12,8 @@ Users who installed an older Folder Import version must uninstall it before inst
 
 ## Upgrading from the official 1.2.44
 
+**Close Unity and keep a complete copy of your project, including Library, before switching packages.** The snapshot script covers Assets, Packages and ProjectSettings only. Keep the original copy untouched until you have verified the upgrade and rollback.
+
 For projects that already have the official package, follow the package-switching process below. Work on a copy of the project first, close Unity, and run the commands from the root of this repository in PowerShell 7. Change the project path to the actual location of your copy. The tools are under tools/migration in the source repository; release ZIPs do not include these tools.
 
 ~~~powershell
@@ -41,6 +43,8 @@ $backup = Read-Host 'Pre-upgrade backup ID'
 ~~~
 
 ### Troubleshooting
+
+If reinstalling official 1.2.44 leaves its Editor scripts unbound or reports that settings could not be loaded, return to the complete pre-switch copy including Library. This was also observed without APL Next. Clearing Bee and ScriptAssemblies did not resolve it in the affected project.
 
 After switching packages or rolling back, if **CS2001** points to a source file in a removed package, wait for import to finish, then close and reopen Unity. If the same error persists, close Unity, move the `Library/Bee` cache directory in the project copy outside the project, and reopen the project so Unity rebuilds the cache. Do not delete `Assets` or `Packages`. If the error continues, restore the pre-upgrade backup. If the path points to a package that is still in use, check that the installation is complete first.
 

@@ -12,6 +12,8 @@ APL Next 可以在 Unity 中为 VRChat Avatar 创建姿势菜单。当前版本�
 
 ## 从官方 1.2.44 升级
 
+**换包前先关闭 Unity，完整复制整个工程，包括 Library。** 备份脚本只覆盖 Assets、Packages 和 ProjectSettings。验证升级和回退之前，请保留未经修改的原始副本。
+
 已有官方包的工程请走下面的换包流程。先在工程副本操作，关闭 Unity，在本仓库根目录用 PowerShell 7 执行。把工程路径改为副本的实际位置。工具在源码仓库的 tools/migration 下，发行 ZIP 不含工具。
 
 ~~~powershell
@@ -41,6 +43,8 @@ $backup = Read-Host '升级前备份编号'
 ~~~
 
 ### 故障排查
+
+如果重新安装官方 1.2.44 后编辑器脚本失去绑定或提示无法加载设置，请使用换包前包含 Library 的完整工程副本。未安装过 APL Next 的工程也出现过这一问题。在出现问题的工程里，清理 Bee 和 ScriptAssemblies 未能解决它。
 
 换包或回退后，如果 **CS2001** 指向已移除包中的源文件，请等导入完成，关闭并重新打开 Unity。若仍报同样的错，关闭 Unity，将工程副本中的 `Library/Bee` 缓存目录移到工程外，重新打开工程让 Unity 重建缓存。不要删除 `Assets` 或 `Packages`。如果错误持续，恢复升级前的备份。如果路径指向仍在使用的包，请先检查安装是否完整。
 
