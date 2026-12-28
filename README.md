@@ -85,7 +85,7 @@ Drag the bar below the poses to adjust the height. When the number of images exc
 
 Choose the interface language at the bottom of the "Advanced" page; it follows Unity by default. Icon size, list height, and auto-preview are saved locally. Menu language in Advanced is saved with the avatar; choosing "Original English" keeps the original English output, and user-defined names are not translated. Merged groups with the same name use the menu language of the first component. Expand presets to see the target state of each toggle. The option to clear the build cache is also in Advanced.
 
-Open Pose details; enabling Auto icon generates icons during build. When disabled, you can assign a custom image. After generating a preview, click "Save preview as icon" and choose a new PNG inside Assets. This action turns off Auto icon. Undoing restores the previous settings while keeping the exported file.
+Open Pose details; enabling Auto icon generates icons during build. When disabled, you can assign a custom image.
 
 Click "Check" in the header row to view current issues, click a result to locate it, and expand to see missing animation targets. Parameter budget and menu reachability are estimated from the current component; subsequent processing by other plugins may change the result. General notices are shown only here. During a build, APL reports to NDMF only the issues that affect uploading. Parameters with the same name and type can be shared. Enabling "Sync extra parameters" syncs fingers, motion, and playback state, and also syncs pose FX when the FX layer is generated.
 

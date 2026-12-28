@@ -447,15 +447,19 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         void PoseDetail(SerializedProperty item)
         {
-            float view=EditorGUIUtility.currentViewWidth, size=view<380?72:104;
+            float view=EditorGUIUtility.currentViewWidth;
+            // Narrow panels show the picture above the fields, wide ones beside them.
+            bool wide=view>=430;
+            float size=wide?Mathf.Clamp(view*.42f,180,256):Mathf.Min(view-40,256);
             var pose=detail;
             var clip=pose.animationClip;
             PreviewService.Frame frame=default;
             if(clip) images.TryGetValue(clip.GetInstanceID(),out frame);
             EditorGUILayout.LabelField(Strings.Details,EditorStyles.boldLabel);
             if(frame.Warning!=null) EditorGUILayout.HelpBox(frame.Warning,frame.Image?MessageType.Warning:MessageType.Error);
-            GUILayout.BeginHorizontal();
-            var tile=GUILayoutUtility.GetRect(size,size,GUILayout.ExpandWidth(false));
+            if(wide) GUILayout.BeginHorizontal();
+            var tile=wide?GUILayoutUtility.GetRect(size,size,GUILayout.ExpandWidth(false)):GUILayoutUtility.GetRect(0,size,GUILayout.ExpandWidth(true));
+            tile=new Rect(Mathf.Round(tile.center.x-size/2),tile.y,size,size);
             if(Event.current.type==EventType.Repaint)
             {
                 Skin.Back.Draw(tile,false,false,false,false);
@@ -464,25 +468,16 @@ namespace com.hhotatea.avatar_pose_library.editor
             GUILayout.Space(4);
             GUILayout.BeginVertical();
             float old=EditorGUIUtility.labelWidth;
-            EditorGUIUtility.labelWidth=Mathf.Clamp((view-size-40)*.42f,92,130);
+            if(wide) EditorGUIUtility.labelWidth=Mathf.Clamp((view-size-40)*.42f,92,130);
             Fields(item,"name","animationClip","autoThumbnail");
             if(!pose.autoThumbnail) Fields(item,"thumbnail");
-            EditorGUIUtility.labelWidth=old;
-            GUILayout.BeginHorizontal();
-            using(new EditorGUI.DisabledScope(!clip))
-                if(GUILayout.Button(Strings.LocateClip,EditorStyles.miniButton)) EditorGUIUtility.PingObject(clip);
-            GUILayout.EndHorizontal();
-            if(frame.Image && GUILayout.Button(new GUIContent(AplText.Get("SaveIcon"),AplText.Get("IconHint")),EditorStyles.miniButton))
-            {
-                var path=EditorUtility.SaveFilePanelInProject(AplText.Get("SaveIcon"),"Pose","png",AplText.Get("SavePath"));
-                if(path!="")Later(()=>SaveIcon(Library,pose,frame.Image,path));
-            }
-            GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
-            GUILayout.Space(4);
             var tracking=item.FindPropertyRelative("tracking");
             Fields(tracking,"loop","motionSpeed");
             Fields(item,"beforeAnimationClip","afterAnimationClip","audioClip","target");
+            EditorGUIUtility.labelWidth=old;
+            GUILayout.EndVertical();
+            if(wide) GUILayout.EndHorizontal();
+            GUILayout.Space(4);
             if(!Section("tracking",Strings.Tracking)) return;
             EditorGUI.indentLevel++;
             Fields(tracking,"head","arm","foot","finger","locomotion","fx");

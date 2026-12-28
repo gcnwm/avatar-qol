@@ -59,7 +59,6 @@ namespace Zois.AvatarPoseLibrary
         internal static string Done => AplText.Get("Done");
         internal static string Details => AplText.Get("Details");
         internal static string Tracking => AplText.Get("enableTrackingParam");
-        internal static string LocateClip => AplText.Get("LocateClip");
         internal static string Deselect => AplText.Get("Deselect");
         internal static string Rename => AplText.Get("Rename");
         internal static string Welcome => AplText.Get("Welcome");

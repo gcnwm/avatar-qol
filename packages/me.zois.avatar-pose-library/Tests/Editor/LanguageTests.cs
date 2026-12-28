@@ -195,23 +195,5 @@ namespace Zois.AvatarPoseLibrary.Tests
             }
             finally{Object.DestroyImmediate(parameters);}
         }
-
-        [Test] public void IconUndo()
-        {
-            string path="Assets/"+Guid.NewGuid().ToString("N")+".png";
-            var tex=new Texture2D(256,256);
-            tex.Apply(false,true);
-            try
-            {
-                Undo.IncrementCurrentGroup();
-                AvatarPoseLibraryEditor.SaveIcon(lib,pose,tex,path);
-                Assert.False(pose.autoThumbnail);
-                Assert.AreEqual(path,AssetDatabase.GetAssetPath(pose.thumbnail));
-                Assert.Throws<IOException>(()=>AvatarPoseLibraryEditor.SaveIcon(lib,pose,tex,path));
-                Undo.PerformUndo();
-                Assert.True(lib.data.categories[0].poses[0].autoThumbnail);
-            }
-            finally{AssetDatabase.DeleteAsset(path);Object.DestroyImmediate(tex);}
-        }
     }
 }

@@ -54,7 +54,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             get => zoom>0;
             set => zoom=value?(zoom>0?zoom:.4f):0;
         }
-        float IconSize => 44+zoom*100;
+        float IconSize => 44+zoom*156;
 
         readonly List<(int start,int count,float y,float height)> lines=new();
         int columns=1, layoutVersion=-1, cursor=-1, reveal=-1, pressed=-1;
@@ -593,7 +593,6 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             var menu=new GenericMenu{allowDuplicateNames=true};
             Add(menu,selected.Count>1?AplText.Get("GenerateSelected",selected.Count):Strings.Generate,()=>Later(()=>Generate(selected)));
-            Add(menu,Strings.LocateClip,()=>EditorGUIUtility.PingObject(pose.animationClip),pose.animationClip);
             // A slash would start another submenu.
             foreach(var group in Data.categories)
                 Add(menu,AplText.Get("MoveTo")+"/"+(group.name??"").Replace('/','\u2215'),()=>Later(()=>Move(group,null)));

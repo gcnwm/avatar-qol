@@ -92,29 +92,5 @@ namespace com.hhotatea.avatar_pose_library.editor
                 EditorGUILayout.HelpBox(Get("Enabled")+" · "+List(true)+"\n"+Get("Disabled")+" · "+List(false),MessageType.None);
             }
         }
-
-        internal static void SaveIcon(AvatarPoseLibrary lib,PoseEntry pose,Texture2D texture,string path)
-        {
-            if(!texture || !path.StartsWith("Assets/",StringComparison.Ordinal) || path.Contains("..") ||
-                path.Contains("\\") || !path.EndsWith(".png",StringComparison.OrdinalIgnoreCase) || File.Exists(path+".meta"))
-                throw new IOException(Get("SavePath"));
-            var previous=RenderTexture.active;
-            var rt=RenderTexture.GetTemporary(texture.width,texture.height,0,RenderTextureFormat.ARGB32);
-            var copy=new Texture2D(rt.width,rt.height,TextureFormat.RGBA32,false);
-            try
-            {
-                Graphics.Blit(texture,rt);
-                RenderTexture.active=rt;
-                copy.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
-                copy.Apply();
-                byte[] bytes=copy.EncodeToPNG();
-                using(var stream=new FileStream(path,FileMode.CreateNew,FileAccess.Write))stream.Write(bytes,0,bytes.Length);
-            }
-            finally { RenderTexture.active=previous;RenderTexture.ReleaseTemporary(rt);DestroyImmediate(copy); }
-            AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
-            var icon=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if(!icon)throw new IOException(Get("SavePath"));
-            FolderImport.Edit(lib,()=>{pose.thumbnail=icon;pose.autoThumbnail=false;});
-        }
     }
 }
