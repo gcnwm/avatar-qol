@@ -1,0 +1,70 @@
+---
+title: 1.2.44 からのアップグレード
+description: 公式の AvatarPoseLibrary から APL Next への移行、および元の状態に戻す手順です。
+---
+
+APL Next は公式パッケージを置き換えます。コンポーネント、ポーズ、設定、パラメーター名は引き継がれます。両方のパッケージを同じプロジェクトに入れることはできません。
+
+<Callout type="warn">
+開始する前に Unity を閉じ、`Library` を含むプロジェクト全体をコピーしてください。結果を確認し終えるまで、そのコピーは保管しておいてください。
+</Callout>
+
+## 切り替え手順
+
+<Steps>
+<Step>
+
+### Folder Import を削除する
+
+プロジェクトに Folder Import 拡張機能がある場合は削除してください。APL Next にはその機能が含まれています。
+
+</Step>
+<Step>
+
+### APL Next をインストールする
+
+[リポジトリを追加](/ja/docs)してから、**APL Next** をインストールします。ALCOM や vrc-get では、削除対象として公式の AvatarPoseLibrary が表示されます。それ以外のパッケージが表示された場合はキャンセルしてください。
+
+```bash
+vrc-get install me.zois.avatar-pose-library
+```
+
+</Step>
+<Step>
+
+### 結果を確認する
+
+プロジェクトを開いてコンポーネントとメニューを確認し、一度ビルドを実行してください。
+
+</Step>
+</Steps>
+
+デフォルトのアイコンや設定メニューの文言は以前と異なります。ご自身で設定したアイコンはそのまま残ります。
+
+アバターを複数のプラットフォーム向けにアップロードしている場合は、パラメーター名が一致するように、各プラットフォームのプロジェクトをそれぞれアップグレードしてください。
+
+## 事前にプロジェクトを確認する
+
+[ソースリポジトリ](https://github.com/gcnwm/avatar-qol)には、コピーされたスクリプトなどの競合を検出し、`Assets`、`Packages`、`ProjectSettings` の検証済みバックアップを作成する PowerShell 7 スクリプトが含まれています。リポジトリのルートから実行してください。
+
+```powershell
+$project = Read-Host 'Unityプロジェクトのフルパス'
+./tools/migration/Check.ps1 -Project $project
+./tools/migration/Snapshot.ps1 -Project $project
+```
+
+- **Cannot upgrade**（アップグレード不可）: 表示された競合を先に解消してください。
+- **Action required**（対応が必要）: 表示された各スクリプトを確認してください。`Assets` 内にコピーされた公式パッケージのスクリプトは、`.meta` ファイルとあわせて削除する必要があります。
+
+バックアップはプロジェクト内の `.apl-backups` に保存されます。バックアップ ID を控えておき、このフォルダーは共有しないでください。
+
+## 元の状態に戻す
+
+Unity を閉じて、プロジェクト全体のコピーを元に戻します。スクリプトで作成したバックアップを使う場合は、次を実行してください。
+
+```powershell
+$backup = Read-Host 'バックアップID'
+./tools/migration/Snapshot.ps1 -Project $project -Restore $backup
+```
+
+アップグレード済みのプロジェクトに古いパッケージだけを上書きインストールしないでください。一度でもコンポーネントを保存すると、保存済みのライブラリがそのポーズを認識できなくなります。

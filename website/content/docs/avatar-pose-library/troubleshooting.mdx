@@ -1,0 +1,41 @@
+---
+title: Troubleshooting
+description: Solve common errors and collect information for a report.
+---
+
+import { Accordion, Accordions } from 'fumadocs-ui/components/accordion';
+
+<Accordions type="single">
+<Accordion title="CS2001 after installing or removing a package">
+
+Wait for the import to finish, then close and reopen Unity. If the error stays, close Unity and move the folder `Library/Bee` out of the project. Unity creates it again. Do not delete `Assets` or `Packages`.
+
+</Accordion>
+<Accordion title="The official package reports that settings could not be loaded after going back">
+
+Put back the full copy of the project from before the upgrade, including `Library`. Clearing caches did not help in the project where we saw this.
+
+</Accordion>
+<Accordion title="Icons look less yellow than before">
+
+This is intended. The official package can take icons before Unity has calculated the light of the scene. APL Next updates it first.
+
+</Accordion>
+<Accordion title="Previews are not generated">
+
+Leave animation preview and Play mode, and use an avatar that is in the open scene.
+
+</Accordion>
+</Accordions>
+
+## Reporting a Problem
+
+Open the **Advanced** page and click **Copy diagnostics**. This copies the versions, settings, check results and the last 50 errors of APL Next as text.
+
+<Callout type="warn">
+Read the text before you share it. It contains the names of your avatar, animations and files. Only your user folder and the project folder are shortened.
+</Callout>
+
+Then [open an issue](https://github.com/gcnwm/avatar-qol/issues). Nothing is sent by itself: APL Next does not use the network.
+
+To find a slow step, turn on **Verbose logging** on the same page, repeat it, and search for `[APL]` in the Unity Console.

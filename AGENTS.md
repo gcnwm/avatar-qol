@@ -28,6 +28,7 @@ See [compatibility](.agents/skills/compatibility/SKILL.md) for reasons and pract
 | Modify components, serialization, assets, preview, or build | [compatibility](.agents/skills/compatibility/SKILL.md) |
 | Run tests or verify changes | [testing](.agents/skills/testing/SKILL.md) |
 | Package or release | [release](.agents/skills/release/SKILL.md) |
+| Write docs or change the site | [fumadocs](.agents/skills/fumadocs/SKILL.md), [website](website/README.md) |
 | Write NDMF plugins and passes | [ndmf-plugin-builder](.agents/skills/ndmf-plugin-builder/SKILL.md) |
 | Manage VPM dependencies | [vrc-get](.agents/skills/vrc-get/SKILL.md) |
 

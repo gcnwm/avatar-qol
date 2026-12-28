@@ -1,0 +1,28 @@
+---
+title: リポジトリの追加
+description: zois VPM リポジトリを ALCOM、VCC、または vrc-get に追加します。
+---
+
+zois VPM は、VRChat アバター向けの Unity エディターツールを配布しています。
+
+| パッケージ | 概要 |
+| --- | --- |
+| [APL Next](/ja/docs/avatar-pose-library) | アニメーションからポーズメニューを作成し、自分のアバターで各ポーズを表示します |
+
+## ALCOM と VCC
+
+<Cards>
+  <Card title="ALCOM または VCC に追加" href="vcc://vpm/addRepo?url=https%3A%2F%2Fvpm.zois.me%2Findex.json" description="アプリを開いて確認画面を表示します" />
+</Cards>
+
+リンクからアプリが開かない場合は、以下の URL をリポジトリとして手動で追加してください。
+
+```text
+https://vpm.zois.me/index.json
+```
+
+## vrc-get
+
+```bash
+vrc-get repo add https://vpm.zois.me/index.json
+```

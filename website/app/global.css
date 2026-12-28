@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/* The accent of the package icons (art/icons), darker on light for contrast. */
+@theme {
+  --color-fd-primary: #b8431f;
+}
+
+.dark {
+  --color-fd-primary: #ff8f70;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}

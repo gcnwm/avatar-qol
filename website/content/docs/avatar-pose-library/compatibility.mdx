@@ -1,0 +1,44 @@
+---
+title: Compatibility
+description: Tested versions, known limits and build times.
+---
+
+## Requirements
+
+| | Version |
+| --- | --- |
+| Unity | 2022.3.22f1 |
+| VRChat Avatars SDK | 3.10.7 or newer 3.x |
+| NDMF | 1.15.4 or newer 1.x |
+| Modular Avatar | 1.20.1 or newer 1.x |
+
+## Tested Plugins
+
+Previews and build icons were compared on a test avatar with each of these:
+
+| Plugin | Version |
+| --- | --- |
+| Avatar Optimizer | 1.9.26 |
+| lilToon | 2.4.1 |
+| Floor Adjuster | 1.1.2 |
+| NDMF Mesh Simplifier | 0.3.0 |
+| lilycalInventory (Prop) | 1.5.2 |
+
+**GoGo Loco 1.8.6**: when both are active, the arms follow APL Next and locomotion stays locked until both are turned off. Turn off the current pose before you switch.
+
+## Not Tested
+
+- Quest builds
+- The features of VRCFury. Only a build with VRCFury installed was tested
+- Audio and the playback speed control in the game
+
+## Build Times
+
+Median of three runs on a simple test avatar, in milliseconds, without the upload. A real avatar with outfits takes longer.
+
+| Poses | First preview | Build |
+| ---: | ---: | ---: |
+| 50 | 86 | 584 |
+| 100 | 121 | 771 |
+| 200 | 192 | 1,071 |
+| 500 | 359 | 2,079 |

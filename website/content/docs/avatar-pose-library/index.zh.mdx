@@ -1,0 +1,60 @@
+---
+title: 快速开始
+description: 安装 APL Next，将动画文件夹转为姿势菜单。
+---
+
+APL Next 用于为 VRChat 角色生成姿势菜单，并在你自己的角色（含服装）上预览每个姿势。它是 HhotateA 所作 AvatarPoseLibrary 1.2.44 的分支版本，并在工程中替代原版。
+
+<Callout type="warn">
+你的工程已经在使用官方 AvatarPoseLibrary 吗？请改用[从 1.2.44 升级](/zh/docs/avatar-pose-library/upgrading)，不要按本页操作。
+</Callout>
+
+<Steps>
+<Step>
+
+### 安装软件包
+
+需要 Unity 2022.3.22f1 及 VRChat Avatars SDK 3.10.7 或更高版本。[添加 zois VPM 仓库](/zh/docs)，如果尚未添加 Modular Avatar 仓库，请一并添加：
+
+```text
+https://vpm.nadena.dev/vpm.json
+```
+
+然后在 ALCOM 或 VCC 中安装 **APL Next**。若使用 vrc-get，请在工程文件夹中运行：
+
+```bash
+vrc-get install me.zois.avatar-pose-library
+```
+
+NDMF 1.15.4 与 Modular Avatar 1.20.1（或更新的 1.x 版本）会一并安装。
+
+</Step>
+<Step>
+
+### 添加组件
+
+在角色下创建一个对象，为其添加 **AvatarPoseLibrary** 组件，然后点击 **初始化姿势库**。
+
+</Step>
+<Step>
+
+### 拖入动画
+
+将 Project 窗口中的动画文件夹拖到组件上。文件夹会成为同名的姿势组，且包含其子文件夹。
+
+</Step>
+<Step>
+
+### 生成预览
+
+点击 **生成预览**。首次准备角色时，Unity 可能会暂停几秒。
+
+</Step>
+<Step>
+
+### 上传
+
+照常构建并上传角色。姿势会出现在表情菜单中，每个姿势都带有图标。
+
+</Step>
+</Steps>

@@ -1,0 +1,44 @@
+---
+title: Reusing Poses on Another Avatar
+description: Save pose groups to a file and apply them to other avatars in the project.
+---
+
+<Steps>
+<Step>
+
+### Save the groups
+
+On the first avatar, choose **Save as library** in the **⋮** menu. Select the groups and save them as an `.asset` file inside the project.
+
+The file refers to your animations, audio and icons. It does not contain copies of them, so it only works in a project that has the same files.
+
+</Step>
+<Step>
+
+### Apply them
+
+On the other avatar, choose **Apply library** in the **+** menu, select the file, and check the differences before you confirm.
+
+</Step>
+<Step>
+
+### Generate previews
+
+Generate previews again to see the poses on this avatar.
+
+</Step>
+</Steps>
+
+## Apply Modes
+
+| Mode | Result |
+| --- | --- |
+| Update poses | Updates poses that came from this library before, and adds new ones. Your own changes are kept, unless you select the version of the library |
+| Copy to new group | Adds an independent copy |
+| Replace group | Overwrites a group of your choice. The poses that will be removed are listed first |
+
+The options of the whole library, such as its menus, are not copied by default. Select them both when you save and when you apply.
+
+## Missing Assets
+
+For each missing asset you can assign another one or skip the pose. If only paths of the other avatar are missing, and you do not need those curves, choose **Use original animation and ignore missing paths**.

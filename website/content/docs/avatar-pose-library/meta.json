@@ -1,0 +1,16 @@
+{
+  "title": "APL Next",
+  "defaultOpen": true,
+  "pages": [
+    "---Guides---",
+    "organizing",
+    "previews",
+    "reusing",
+    "menu-and-parameters",
+    "upgrading",
+    "---Reference---",
+    "compatibility",
+    "troubleshooting",
+    "changelog"
+  ]
+}

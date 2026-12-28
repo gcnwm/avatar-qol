@@ -1,0 +1,28 @@
+---
+title: Adding the Repository
+description: Add the zois VPM repository to ALCOM, VCC or vrc-get.
+---
+
+zois VPM distributes Unity editor tools for VRChat avatars.
+
+| Package | What it does |
+| --- | --- |
+| [APL Next](/en/docs/avatar-pose-library) | Builds pose menus from your animations and shows every pose on your own avatar |
+
+## ALCOM and VCC
+
+<Cards>
+  <Card title="Add to ALCOM or VCC" href="vcc://vpm/addRepo?url=https%3A%2F%2Fvpm.zois.me%2Findex.json" description="Opens the app and asks for confirmation" />
+</Cards>
+
+If the link does not open the app, add this URL as a repository by hand:
+
+```text
+https://vpm.zois.me/index.json
+```
+
+## vrc-get
+
+```bash
+vrc-get repo add https://vpm.zois.me/index.json
+```

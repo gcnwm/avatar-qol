@@ -1,0 +1,60 @@
+---
+title: クイックスタート
+description: APL Next をインストールし、アニメーションのフォルダーからポーズメニューを作成します。
+---
+
+APL Next は、VRChat アバター用のポーズメニューを作成し、衣装を着せた自分のアバターで各ポーズのプレビューを表示するツールです。HhotateA 氏による AvatarPoseLibrary 1.2.44 のフォークであり、プロジェクト内で置き換えて使用します。
+
+<Callout type="warn">
+すでに公式の AvatarPoseLibrary を使用しているプロジェクトの場合は、このページではなく [1.2.44 からのアップグレード](/ja/docs/avatar-pose-library/upgrading) の手順に従ってください。
+</Callout>
+
+<Steps>
+<Step>
+
+### パッケージのインストール
+
+Unity 2022.3.22f1 と VRChat Avatars SDK 3.10.7 以降が必要です。[zois VPM リポジトリを追加](/ja/docs) し、Modular Avatar のリポジトリも未登録であれば追加してください。
+
+```text
+https://vpm.nadena.dev/vpm.json
+```
+
+その後、ALCOM または VCC で **APL Next** をインストールします。vrc-get を使う場合は、プロジェクトフォルダーで以下を実行してください。
+
+```bash
+vrc-get install me.zois.avatar-pose-library
+```
+
+NDMF 1.15.4 と Modular Avatar 1.20.1（またはそれ以降の 1.x バージョン）も同時にインストールされます。
+
+</Step>
+<Step>
+
+### コンポーネントの追加
+
+アバター配下にオブジェクトを作成し、**AvatarPoseLibrary** コンポーネントを追加して、**ライブラリを初期化** をクリックします。
+
+</Step>
+<Step>
+
+### アニメーションの登録
+
+Project ウィンドウからアニメーションの入ったフォルダーをコンポーネントへドラッグします。フォルダーと同じ名前のポーズグループが作成され、サブフォルダー内のアニメーションも含まれます。
+
+</Step>
+<Step>
+
+### プレビューの生成
+
+**プレビュー生成** をクリックします。初回はアバターの準備のため、Unity が数秒間停止することがあります。
+
+</Step>
+<Step>
+
+### アップロード
+
+通常どおりアバターをビルドしてアップロードします。Expressions メニューに、各ポーズがアイコン付きで追加されます。
+
+</Step>
+</Steps>

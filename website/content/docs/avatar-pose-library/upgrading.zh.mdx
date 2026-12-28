@@ -1,0 +1,70 @@
+---
+title: 从 1.2.44 升级
+description: 将工程从官方 AvatarPoseLibrary 迁移到 APL Next，以及回退方法。
+---
+
+APL Next 会直接替换官方包。原有的组件、姿势、设置和参数名都会保留。两个包不能同时存在于同一个工程中。
+
+<Callout type="warn">
+开始前请关闭 Unity，并完整复制整个工程（包括 `Library`）。在确认迁移结果无误前，请保留这份备份。
+</Callout>
+
+## 切换步骤
+
+<Steps>
+<Step>
+
+### 移除 Folder Import
+
+如果工程中安装了 Folder Import 扩展，请先移除它。APL Next 已内置了该扩展的功能。
+
+</Step>
+<Step>
+
+### 安装 APL Next
+
+[添加仓库](/zh/docs)后，安装 **APL Next**。ALCOM 和 vrc-get 会列出将要移除的官方 AvatarPoseLibrary 包；如果列表里出现了其他包，请取消操作。
+
+```bash
+vrc-get install me.zois.avatar-pose-library
+```
+
+</Step>
+<Step>
+
+### 检查结果
+
+打开工程，检查各个组件和菜单，然后执行一次构建。
+
+</Step>
+</Steps>
+
+默认图标以及设置菜单中的文本会有所变化，你自己的图标会保持原样。
+
+如果你的角色需要上传到多个平台，请将每个平台对应的工程都升级，以确保参数名保持一致。
+
+## 提前检查工程
+
+[源码仓库](https://github.com/gcnwm/avatar-qol)中提供了 PowerShell 7 脚本，用于检查冲突（例如被复制到工程内的脚本）并对 `Assets`、`Packages` 和 `ProjectSettings` 进行带校验的备份。请在仓库根目录运行：
+
+```powershell
+$project = Read-Host 'Unity 工程的完整路径'
+./tools/migration/Check.ps1 -Project $project
+./tools/migration/Snapshot.ps1 -Project $project
+```
+
+- **Cannot upgrade**（无法升级）：请先解决列出的冲突。
+- **Action required**（需要处理）：请逐一检查列出的脚本。如果官方包的脚本被复制到了 `Assets` 中，必须将它们连同对应的 `.meta` 文件一起删除。
+
+备份会保存在工程内的 `.apl-backups` 文件夹中。请记下备份 ID，不要将该文件夹分享给他人。
+
+## 回退到官方包
+
+关闭 Unity，将完整的工程备份还原回去。如果使用的是脚本创建的备份，请运行：
+
+```powershell
+$backup = Read-Host '备份 ID'
+./tools/migration/Snapshot.ps1 -Project $project -Restore $backup
+```
+
+不要在已升级的工程上直接覆盖安装旧版包：一旦旧版包保存了组件，之前保存的姿势库将无法再识别其中的姿势。

@@ -1,0 +1,70 @@
+---
+title: Upgrading from 1.2.44
+description: Move a project from the official AvatarPoseLibrary to APL Next, and back.
+---
+
+APL Next replaces the official package. Your components, poses, settings and parameter names are kept. Both packages cannot be in one project.
+
+<Callout type="warn">
+Close Unity and copy the whole project, including `Library`, before you start. Keep the copy until you have checked the result.
+</Callout>
+
+## Switching
+
+<Steps>
+<Step>
+
+### Remove Folder Import
+
+If the project has the Folder Import extension, remove it. APL Next includes its features.
+
+</Step>
+<Step>
+
+### Install APL Next
+
+[Add the repository](/en/docs), then install **APL Next**. ALCOM and vrc-get list the official AvatarPoseLibrary as a package to remove. Cancel if they list anything else.
+
+```bash
+vrc-get install me.zois.avatar-pose-library
+```
+
+</Step>
+<Step>
+
+### Check the result
+
+Open the project, look through your components and menus, and build once.
+
+</Step>
+</Steps>
+
+The default icons and the texts of the settings menu look different. Your own icons stay as they are.
+
+If you upload the avatar for several platforms, upgrade the project of each one, so that their parameter names match.
+
+## Checking a Project First
+
+The [source repository](https://github.com/gcnwm/avatar-qol) has PowerShell 7 scripts that look for conflicts, such as copied scripts, and make a verified backup of `Assets`, `Packages` and `ProjectSettings`. Run them from its root:
+
+```powershell
+$project = Read-Host 'Full path to the Unity project'
+./tools/migration/Check.ps1 -Project $project
+./tools/migration/Snapshot.ps1 -Project $project
+```
+
+- **Cannot upgrade**: solve the listed conflicts first.
+- **Action required**: check each listed script. Scripts of the official package that were copied into `Assets` must be removed, together with their `.meta` files.
+
+The backup goes to `.apl-backups` in the project. Note its ID, and do not share the folder.
+
+## Going Back
+
+Close Unity and put your full copy of the project back. With a backup of the script, run:
+
+```powershell
+$backup = Read-Host 'Backup ID'
+./tools/migration/Snapshot.ps1 -Project $project -Restore $backup
+```
+
+Do not install only the old package over an upgraded project: once it saves a component, saved libraries no longer recognize its poses.

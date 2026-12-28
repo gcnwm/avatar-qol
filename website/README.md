@@ -1,0 +1,14 @@
+# vpm.zois.me
+
+Docs and VPM listing of the packages in this repository, in English, Chinese and Japanese. Built with [Fumadocs](https://fumadocs.dev) on Next.js as a static export for GitHub Pages.
+
+```bash
+bun install
+bun run dev     # http://localhost:3000/en/docs/
+bun run build   # static site in out/
+bun run start   # serve out/
+```
+
+- Pages: `content/docs/*.mdx` (English), `*.zh.mdx` and `*.ja.mdx`; order in `meta.json`, `meta.zh.json` and `meta.ja.json`. Bold labels must match `Editor/Defaults/*.apl.txt`.
+- Addresses without a language, such as `/docs/avatar-pose-library/`, go to the language of the browser. Released `package.json` files link to them, so keep them working.
+- Publishing: see the release skill.
