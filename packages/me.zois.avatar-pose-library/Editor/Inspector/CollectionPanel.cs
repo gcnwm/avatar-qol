@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
-using Gcnwm.AplFolderImport;
+using Zois.AvatarPoseLibrary;
 using com.hhotatea.avatar_pose_library.model;
 
 namespace com.hhotatea.avatar_pose_library.editor

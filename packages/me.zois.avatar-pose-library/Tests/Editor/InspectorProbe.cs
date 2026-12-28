@@ -8,11 +8,12 @@ using NUnit.Framework;
 using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.editor;
 using com.hhotatea.avatar_pose_library.model;
-using Gcnwm.AplFolderImport;
+using Zois.AvatarPoseLibrary;
 using Watch=System.Diagnostics.Stopwatch;
 
-namespace Gcnwm.Tests
+namespace Zois.AvatarPoseLibrary.Tests
 {
+    using AvatarPoseLibrary = com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary;
     public sealed class InspectorProbe : EditorWindow
     {
         AvatarPoseLibraryEditor inspector;

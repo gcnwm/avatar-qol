@@ -1,8 +1,9 @@
 using AplText = com.hhotatea.avatar_pose_library.editor.AplText;
 using System.Collections.Generic;
 
-namespace Gcnwm.AplFolderImport
+namespace Zois.AvatarPoseLibrary
 {
+    using AvatarPoseLibrary = com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary;
     internal static class Strings
     {
         static string cachedLanguage;

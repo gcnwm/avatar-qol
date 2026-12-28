@@ -8,8 +8,9 @@ using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.editor;
 using com.hhotatea.avatar_pose_library.model;
 
-namespace Gcnwm.Tests
+namespace Zois.AvatarPoseLibrary.Tests
 {
+    using AvatarPoseLibrary = com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary;
     public sealed class IndependentPackageTests
     {
         [Test]
@@ -30,7 +31,7 @@ namespace Gcnwm.Tests
                     "m_LocalPosition.x"), AnimationCurve.Linear(0, 0, 1, 1));
                 AssetDatabase.CreateAsset(clip, folder + "/Example.anim");
                 const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-                var import = System.Type.GetType("Gcnwm.AplFolderImport.FolderImport, Gcnwm.AplFolderImport.Editor", true);
+                var import = System.Type.GetType("Zois.AvatarPoseLibrary.FolderImport, com.hhotatea.avatar-pose-library.Editor", true);
                 import.GetMethod("Import", flags).Invoke(null, new object[] { library, new[] { folder } });
                 var group = library.data.categories[0];
                 Assert.AreEqual(clip, group.poses[0].animationClip);

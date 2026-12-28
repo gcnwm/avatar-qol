@@ -10,6 +10,7 @@ using nadena.dev.ndmf;
 using VRC.SDK3.Avatars.Components;
 using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.editor;
+using com.hhotatea.avatar_pose_library.model;
 using Object=UnityEngine.Object;
 
 [assembly: ExportsPlugin(typeof(Partner))]
@@ -37,8 +38,7 @@ public static partial class Comparison
         var folder="Assets/Input/Poses";
         AssetDatabase.CreateFolder("Assets/Input","Poses");
         for(int i=0;i<3;i++) AssetDatabase.CopyAsset($"Assets/Input/Pose{i}.anim",$"{folder}/Clip{i}.anim");
-        var method=Type.GetType("Gcnwm.AplFolderImport.FolderImport, Gcnwm.AplFolderImport.Editor",true)
-            .GetMethod("Import",BindingFlags.Static|BindingFlags.NonPublic);
+
         for(int i=0;i<4;i++)
         {
             var child=new GameObject("Library"+i);
@@ -47,8 +47,12 @@ public static partial class Comparison
             var editor=Editor.CreateEditor(lib);
             Object.DestroyImmediate(editor);
             Require(lib.isInitialized && lib.data.thumbnail,"official initialization");
-            method.Invoke(null,new object[]{lib,new[]{folder}});
-            var group=lib.data.categories.Single();
+            var menu=DynamicVariables.Settings.Menu;
+            var group=new PoseCategory{name="Poses",thumbnail=menu.category.thumbnail};
+            for(int j=0;j<3;j++)
+                group.poses.Add(new PoseEntry{name="",animationClip=AssetDatabase.LoadAssetAtPath<AnimationClip>($"{folder}/Clip{j}.anim"),
+                    autoThumbnail=true,thumbnail=menu.pose.thumbnail});
+            lib.data.categories.Add(group);
             Require(group.thumbnail && group.poses.Count==3 && group.poses.All(p=>p.thumbnail),"official import");
             group.name+=i;
             group.poses[0].autoThumbnail=false;
@@ -114,7 +118,7 @@ public static partial class Comparison
             var lib=root.GetComponentInChildren<AvatarPoseLibrary>();
             if(stage=="edit")
             {
-                var type=Type.GetType("Gcnwm.AplFolderImport.PoseCollection, Gcnwm.AplFolderImport.Editor");
+                var type=Type.GetType("Zois.AvatarPoseLibrary.PoseCollection, com.hhotatea.avatar-pose-library.Editor");
                 type.GetMethod("Ensure",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{lib.data});
             }
             lib.data.categories[0].poses[0].name=stage=="edit"?"Edited":"";

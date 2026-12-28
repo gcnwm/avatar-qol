@@ -8,11 +8,12 @@ using VRC.SDK3.Avatars.Components;
 using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.editor;
 using com.hhotatea.avatar_pose_library.model;
-using Gcnwm.AplFolderImport;
+using Zois.AvatarPoseLibrary;
 using Object=UnityEngine.Object;
 
-namespace Gcnwm.Tests
+namespace Zois.AvatarPoseLibrary.Tests
 {
+    using AvatarPoseLibrary = com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary;
     public class InspectorTests
     {
         GameObject root;

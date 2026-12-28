@@ -7,7 +7,6 @@ $LegacyRepo=(Resolve-Path $LegacyRepo).Path
 if(Test-Path -LiteralPath $q){throw '请选择全新目录'}
 $id='me.zois.avatar-pose-library'
 $o='com.hhotatea.avatar-pose-library'
-$e='com.gcnwm.apl-folder-import'
 $d="packages/$id"
 $pkg="$q/Packages/$o"
 Push-Location "$PSScriptRoot/../.."
@@ -17,7 +16,7 @@ $src=Get-Content tools/comparison/Run.ps1 -Raw
 New-Item -ItemType Directory "$q/Assets/Editor","$q/Packages","$q/ProjectSettings"|Out-Null
 "m_EditorVersion: 2022.3.22f1"|Set-Content "$q/ProjectSettings/ProjectVersion.txt"
 git -C $LegacyRepo show 991d87d:Packages/manifest.json|Set-Content "$q/Packages/manifest.json"
-foreach($dep in 'com.vrchat.avatars 3.10.7','nadena.dev.ndmf 1.15.4','nadena.dev.modular-avatar 1.20.1',"$o 1.2.44","$e 1.1.0"){
+foreach($dep in 'com.vrchat.avatars 3.10.7','nadena.dev.ndmf 1.15.4','nadena.dev.modular-avatar 1.20.1',"$o 1.2.44"){
  $key,$ver=$dep.Split(" ");vrc-get install --offline -p $q -y $key $ver *>> "$q/install.log";if($LASTEXITCODE){throw $key}
 }
 Get-ChildItem "$pkg/Editor/Analytics/*.cs"|ForEach-Object {(Get-Content $_ -Raw).Replace('[InitializeOnLoad]','').Replace('request.SendWebRequest()', '((UnityWebRequestAsyncOperation)null)')|Set-Content $_ -NoNewline}
@@ -72,7 +71,7 @@ $scene="$q/Assets/Input/Avatar.unity"
 Copy-Item $scene "$q/edited.yaml"
 vrc-get remove --offline -p $q -y $id *> "$q/back-install.log"
 if($LASTEXITCODE){throw 'remove'}
-foreach($dep in "$o 1.2.44","$e 1.1.0"){
+foreach($dep in "$o 1.2.44"){
  $key,$ver=$dep.Split(" ");vrc-get install --offline -p $q -y $key $ver *>> "$q/back-install.log";if($LASTEXITCODE){throw $key}
 }
 Get-ChildItem "$pkg/Editor/Analytics/*.cs"|ForEach-Object {(Get-Content $_ -Raw).Replace('[InitializeOnLoad]','').Replace('request.SendWebRequest()', '((UnityWebRequestAsyncOperation)null)')|Set-Content $_ -NoNewline}

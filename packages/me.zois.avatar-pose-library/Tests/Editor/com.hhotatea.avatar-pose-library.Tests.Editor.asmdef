@@ -2,7 +2,6 @@
     "name": "com.hhotatea.avatar-pose-library.Tests.Editor",
     "rootNamespace": "",
     "references": [
-        "Gcnwm.AplFolderImport.Editor",
         "com.hhotatea.avatar-pose-library.Runtime",
         "com.hhotatea.avatar-pose-library.Editor",
         "VRC.SDK3A",

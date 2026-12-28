@@ -6,7 +6,7 @@ APL Next 可以在 Unity 中为 VRChat Avatar 创建姿势菜单。当前版本�
 
 使用 Unity 2022.3.22f1。先在项目副本中安装 VRChat Avatars SDK 3.10.7、NDMF 1.15.4 和 Modular Avatar 1.20.1。然后在 Unity Package Manager 中选择从磁盘安装，打开 `packages/me.zois.avatar-pose-library/package.json`。
 
-如果项目已有官方 AvatarPoseLibrary 或旧版 Folder Import，请先备份完整项目并检查其他包是否依赖它们。不要让两套组件脚本同时存在。依赖冲突未解决前请继续使用旧版。需要回退时关闭 Unity，恢复完整备份。
+装过旧版 Folder Import 的用户请先卸载再安装。如果项目已有官方 AvatarPoseLibrary，请先备份完整项目并检查其他包是否依赖它。不要让两套组件脚本同时存在。依赖冲突未解决前请继续使用旧版。需要回退时关闭 Unity，恢复完整备份。
 
 ## 从官方 1.2.44 升级
 
@@ -21,7 +21,7 @@ $project = Read-Host 'Unity 工程副本的完整路径'
 
 1. 看到「不能升级」先解决硬依赖或重复脚本。「需要先处理」请逐个核对列出的版本、代码和程序集。双份脚本可能让 Unity 无法编译，也会阻止包内提示运行。先备份，再移除手动导入的脚本副本及对应 meta，保留自己的场景和 Prefab。重新检查后再继续。
 2. 记下备份编号。工程内 .apl-backups 目录包含完整 Assets、Packages 和 ProjectSettings 及 SHA-256 清单。请预留多份工程的空间，另存一份离线备份，不要提交或分发它。外部依赖需单独保留。工具遇到目录链接会停止。
-3. 在本地注册此包，再安装。等待 vrc-get 列出将移除的官方包和已安装的旧扩展。清单不符或出现其他移除项就取消。
+3. 在本地注册此包，再安装。等待 vrc-get 列出将移除的官方包。清单不符或出现其他移除项就取消。
 
 ~~~powershell
 $package = (Resolve-Path packages/me.zois.avatar-pose-library).Path

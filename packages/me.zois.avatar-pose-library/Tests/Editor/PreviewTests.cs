@@ -1,4 +1,4 @@
-using Gcnwm.AplFolderImport;
+using Zois.AvatarPoseLibrary;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,8 +18,9 @@ using Object = UnityEngine.Object;
 using Watch = System.Diagnostics.Stopwatch;
 using Service = com.hhotatea.avatar_pose_library.editor.PreviewService;
 
-namespace Gcnwm.Tests
+namespace Zois.AvatarPoseLibrary.Tests
 {
+    using AvatarPoseLibrary = com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary;
     public class PreviewTests
     {
         readonly List<Object> owned = new();

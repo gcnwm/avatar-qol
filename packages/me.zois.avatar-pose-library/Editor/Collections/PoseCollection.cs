@@ -8,8 +8,9 @@ using UnityEngine;
 using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.model;
 
-namespace Gcnwm.AplFolderImport
+namespace Zois.AvatarPoseLibrary
 {
+    using AvatarPoseLibrary = com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary;
     public sealed class PoseCollection : ScriptableObject
     {
         public const int Current=1;

@@ -10,9 +10,9 @@ using com.hhotatea.avatar_pose_library.logic;
 using com.hhotatea.avatar_pose_library.model;
 using Object = UnityEngine.Object;
 
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.hhotatea.avatar-pose-library.Tests.Editor")]
-namespace Gcnwm.AplFolderImport
+namespace Zois.AvatarPoseLibrary
 {
+    using AvatarPoseLibrary = com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary;
     internal static class FolderImport
     {
         internal sealed class Plan

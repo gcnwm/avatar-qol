@@ -14,7 +14,7 @@ Save as library stores references to project assets. Apply library compares grou
 
 ## Upgrading and restoring
 
-Close Unity. Use PowerShell 7 in the source repository and follow the commands in README.md. Run tools/migration/Check.ps1 and resolve duplicate scripts and dependencies first. Run Snapshot.ps1 with the project path and keep the backup ID. Register the local package with vrc-get and verify the removal list for official 1.2.44 and Folder Import 1.1.0 before confirming. Never install both component scripts together.
+Uninstall the old Folder Import extension before installing APL Next. Close Unity. Use PowerShell 7 in the source repository and follow the commands in README.md. Run tools/migration/Check.ps1 and resolve duplicate scripts and dependencies first. Run Snapshot.ps1 with the project path and keep the backup ID. Register the local package with vrc-get and verify the removal list for official 1.2.44 before confirming. Never install both component scripts together.
 
 If old paths appear in compiler errors, let import finish and restart Unity. To roll back, close Unity and run Snapshot.ps1 with -Project and -Restore using the backup ID. Preview with -WhatIf first. Confirm only after reviewing the files. Restoring replaces Assets, Packages and ProjectSettings after another backup. Reinstalling old packages alone leaves edits intact and saving in the old version loses library matching IDs.
 

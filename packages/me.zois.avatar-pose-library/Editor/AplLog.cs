@@ -11,7 +11,6 @@ using com.hhotatea.avatar_pose_library.model;
 using VRC.SDK3.Avatars.Components;
 using Object = UnityEngine.Object;
 
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Gcnwm.AplFolderImport.Editor")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.hhotatea.avatar-pose-library.Tests.Editor")]
 
 namespace com.hhotatea.avatar_pose_library.editor

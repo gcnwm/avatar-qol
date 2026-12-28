@@ -7,7 +7,7 @@ using UnityEngine;
 using VRC.SDK3.Avatars.Components;
 using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.model;
-using Gcnwm.AplFolderImport;
+using Zois.AvatarPoseLibrary;
 using Object = UnityEngine.Object;
 
 namespace com.hhotatea.avatar_pose_library.editor

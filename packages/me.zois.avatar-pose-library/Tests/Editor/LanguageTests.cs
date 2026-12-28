@@ -17,8 +17,9 @@ using com.hhotatea.avatar_pose_library.model;
 using com.hhotatea.avatar_pose_library.logic;
 using Object=UnityEngine.Object;
 
-namespace Gcnwm.Tests
+namespace Zois.AvatarPoseLibrary.Tests
 {
+    using AvatarPoseLibrary = com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary;
     public class LanguageTests
     {
         static string Root=>UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(AplText).Assembly).resolvedPath;

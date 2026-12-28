@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using com.hhotatea.avatar_pose_library.component;
 using com.hhotatea.avatar_pose_library.model;
-using Gcnwm.AplFolderImport;
+using Zois.AvatarPoseLibrary;
 using static com.hhotatea.avatar_pose_library.editor.AplText;
 
 namespace com.hhotatea.avatar_pose_library.editor
