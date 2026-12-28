@@ -611,7 +611,6 @@ namespace com.hhotatea.avatar_pose_library.logic
 
         private static VirtualClip CreateSecondMarkerClipWithRootLevel(
             AnimationClip firstClip,
-            AnimationClipSettings baseSettings,
             bool loopTime,
             float secondLevel,
             string secondName)
@@ -620,7 +619,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             EditorUtility.CopySerialized(firstClip, secondClip);
             secondClip.name = secondName;
             secondClip.wrapMode = firstClip.wrapMode;
-            var settings = MotionBuilder.CloneSettings(baseSettings);
+            var settings = UnityEditor.AnimationUtility.GetAnimationClipSettings(firstClip);
             settings.loopTime = loopTime;
             settings.level = secondLevel;
             UnityEditor.AnimationUtility.SetAnimationClipSettings(secondClip, settings);
@@ -682,7 +681,6 @@ namespace com.hhotatea.avatar_pose_library.logic
         private static VirtualClip WrapSecondRootLevelClip(
             CloneContext freshClipCloneCtx,
             AnimationClip firstClip,
-            AnimationClipSettings baseSettings,
             bool loopTime,
             float secondLevel,
             string secondName)
@@ -690,7 +688,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             var secondClip = Object.Instantiate(firstClip);
             secondClip.name = secondName;
             secondClip.wrapMode = firstClip.wrapMode;
-            var settings = MotionBuilder.CloneSettings(baseSettings);
+            var settings = UnityEditor.AnimationUtility.GetAnimationClipSettings(firstClip);
             settings.loopTime = loopTime;
             settings.level = secondLevel;
             UnityEditor.AnimationUtility.SetAnimationClipSettings(secondClip, settings);
@@ -774,12 +772,12 @@ namespace com.hhotatea.avatar_pose_library.logic
                         var (c0, vc0) = CreateEmptyMarkerClip();
                         MotionBuilder.PopulateMotionLevelClipFromAnalysis(c0, analysis, loop, minMaxHeight, $"{baseName}_levelR{minMaxHeight}");
                         vm0 = vc0;
-                        vm1 = CreateSecondMarkerClipWithRootLevel(c0, analysis.Settings, loop, analysis.Settings.level - minMaxHeight, $"{baseName}_levelR{-minMaxHeight}");
+                        vm1 = CreateSecondMarkerClipWithRootLevel(c0, loop, analysis.Settings.level - minMaxHeight, $"{baseName}_levelR{-minMaxHeight}");
                     }
                     else
                     {
                         var c0 = MotionBuilder.CreateMotionLevelClipFromAnalysis(analysis, loop, minMaxHeight, $"{baseName}_levelR{minMaxHeight}");
-                        vm1 = WrapSecondRootLevelClip(freshClipCloneCtx, c0, analysis.Settings, loop, analysis.Settings.level - minMaxHeight, $"{baseName}_levelR{-minMaxHeight}");
+                        vm1 = WrapSecondRootLevelClip(freshClipCloneCtx, c0, loop, analysis.Settings.level - minMaxHeight, $"{baseName}_levelR{-minMaxHeight}");
                         vm0 = WrapTransientClip(freshClipCloneCtx, c0);
                     }
                 }
@@ -872,21 +870,21 @@ namespace com.hhotatea.avatar_pose_library.logic
                             var (c00, vc00) = CreateEmptyMarkerClip();
                             MotionBuilder.PopulateIdleClipFromAnalysis(c00, analysis, 0f, $"{moveName}_levelR{minMaxHeight}", minMaxHeight, false);
                             vm00 = vc00;
-                            vm01 = CreateSecondMarkerClipWithRootLevel(c00, analysis.Settings, true, analysis.Settings.level - minMaxHeight, $"{moveName}_levelR{-minMaxHeight}");
+                            vm01 = CreateSecondMarkerClipWithRootLevel(c00, true, analysis.Settings.level - minMaxHeight, $"{moveName}_levelR{-minMaxHeight}");
 
                             var (c10, vc10) = CreateEmptyMarkerClip();
                             MotionBuilder.PopulateIdleClipFromAnalysis(c10, analysis, noiseScale, $"{moveName}_levelR{minMaxHeight}", minMaxHeight, false);
                             vm10 = vc10;
-                            vm11 = CreateSecondMarkerClipWithRootLevel(c10, analysis.Settings, true, analysis.Settings.level - minMaxHeight, $"{moveName}_levelR{-minMaxHeight}");
+                            vm11 = CreateSecondMarkerClipWithRootLevel(c10, true, analysis.Settings.level - minMaxHeight, $"{moveName}_levelR{-minMaxHeight}");
                         }
                         else
                         {
                             var c00 = MotionBuilder.CreateIdleClipFromAnalysis(analysis, 0f, $"{moveName}_levelR{minMaxHeight}", minMaxHeight, false);
-                            vm01 = WrapSecondRootLevelClip(freshClipCloneCtx, c00, analysis.Settings, true, analysis.Settings.level - minMaxHeight, $"{moveName}_levelR{-minMaxHeight}");
+                            vm01 = WrapSecondRootLevelClip(freshClipCloneCtx, c00, true, analysis.Settings.level - minMaxHeight, $"{moveName}_levelR{-minMaxHeight}");
                             vm00 = WrapTransientClip(freshClipCloneCtx, c00);
 
                             var c10 = MotionBuilder.CreateIdleClipFromAnalysis(analysis, noiseScale, $"{moveName}_levelR{minMaxHeight}", minMaxHeight, false);
-                            vm11 = WrapSecondRootLevelClip(freshClipCloneCtx, c10, analysis.Settings, true, analysis.Settings.level - minMaxHeight, $"{moveName}_levelR{-minMaxHeight}");
+                            vm11 = WrapSecondRootLevelClip(freshClipCloneCtx, c10, true, analysis.Settings.level - minMaxHeight, $"{moveName}_levelR{-minMaxHeight}");
                             vm10 = WrapTransientClip(freshClipCloneCtx, c10);
                         }
                     }
@@ -934,14 +932,14 @@ namespace com.hhotatea.avatar_pose_library.logic
                         {
                             var (c0, vc0) = CreateEmptyMarkerClip();
                             MotionBuilder.PopulateMotionLevelClipFromAnalysis(c0, analysis, loop, minMaxHeight, $"{baseName}_levelR{minMaxHeight}");
-                            var vc1 = CreateSecondMarkerClipWithRootLevel(c0, analysis.Settings, loop, analysis.Settings.level - minMaxHeight, $"{baseName}_levelR{-minMaxHeight}");
+                            var vc1 = CreateSecondMarkerClipWithRootLevel(c0, loop, analysis.Settings.level - minMaxHeight, $"{baseName}_levelR{-minMaxHeight}");
                             vm00 = vm10 = vc0;
                             vm01 = vm11 = vc1;
                         }
                         else
                         {
                             var c0 = MotionBuilder.CreateMotionLevelClipFromAnalysis(analysis, loop, minMaxHeight, $"{baseName}_levelR{minMaxHeight}");
-                            var vc1 = WrapSecondRootLevelClip(freshClipCloneCtx, c0, analysis.Settings, loop, analysis.Settings.level - minMaxHeight, $"{baseName}_levelR{-minMaxHeight}");
+                            var vc1 = WrapSecondRootLevelClip(freshClipCloneCtx, c0, loop, analysis.Settings.level - minMaxHeight, $"{baseName}_levelR{-minMaxHeight}");
                             var vc0 = WrapTransientClip(freshClipCloneCtx, c0);
                             vm00 = vm10 = vc0;
                             vm01 = vm11 = vc1;

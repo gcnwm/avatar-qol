@@ -237,13 +237,21 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
         }
 
-        private static float[][] _cachedNoiseTable;
-        private static float[][] _cachedScaledNoiseTable;
-        private static float _cachedNoiseLong = -1f;
-        private static float _cachedNoiseDuration = -1f;
-        private static float _cachedNoiseScale = float.NaN;
-        private static float[] _cachedNoiseTimes;
-        private static Keyframe[] _scratchNoiseKeys;
+        // AddKey initializes even unweighted keys with one-third weights.
+        private static Keyframe FlatKey(float time, float value) =>
+            new Keyframe(time, value) { inWeight = 1f / 3f, outWeight = 1f / 3f, weightedMode = WeightedMode.None };
+
+        private static AnimationCurve IdleCurve(float value, float length, float step, float seed, float scale)
+        {
+            var curve = new AnimationCurve();
+            curve.AddKey(0f, value);
+            curve.AddKey(length, value);
+            // Unity smooths each inserted key against its current neighbours.
+            for (float t = step; t < length; t += step)
+                curve.AddKey(t, value + (Mathf.PerlinNoise(t * 0.1f, seed * 10f) - 0.5f) * scale);
+            return curve;
+        }
+
         private static readonly Keyframe[] _scratchConstKeys = new Keyframe[2];
         private static readonly List<AnimationCurve> _scratchCurvePool = new List<AnimationCurve>(128);
         private static readonly Dictionary<(float t0, float t1), AnimationCurve> _cachedZeroCurves =
@@ -256,8 +264,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 if (_cachedZeroCurves.Count >= 512) _cachedZeroCurves.Clear();
                 curve = t0 == t1
-                    ? new AnimationCurve(new Keyframe(t0, 0f))
-                    : new AnimationCurve(new Keyframe(t0, 0f), new Keyframe(t1, 0f));
+                    ? new AnimationCurve(FlatKey(t0, 0f))
+                    : new AnimationCurve(FlatKey(t0, 0f), FlatKey(t1, 0f));
                 _cachedZeroCurves[key] = curve;
             }
             return curve;
@@ -272,84 +280,6 @@ namespace com.hhotatea.avatar_pose_library.logic
             var curve = _scratchCurvePool[index];
             curve.keys = keys;
             return curve;
-        }
-
-        private static float[][] EnsureScaledNoiseTable(int maxSeed, float motionLong, float motionDuration, float noiseScale)
-        {
-            EnsureNoiseTable(maxSeed, motionLong, motionDuration);
-            if (_cachedScaledNoiseTable != null
-                && _cachedNoiseScale == noiseScale
-                && _cachedScaledNoiseTable.Length >= _cachedNoiseTable.Length)
-            {
-                return _cachedScaledNoiseTable;
-            }
-
-            int len = _cachedNoiseTable.Length;
-            int stepCount = _cachedNoiseTimes.Length;
-            var scaled = new float[len][];
-            for (int s = 1; s < len; s++)
-            {
-                var src = _cachedNoiseTable[s];
-                var dst = new float[stepCount];
-                for (int j = 0; j < stepCount; j++)
-                {
-                    dst[j] = src[j] * noiseScale;
-                }
-                scaled[s] = dst;
-            }
-            _cachedScaledNoiseTable = scaled;
-            _cachedNoiseScale = noiseScale;
-            return scaled;
-        }
-
-        private static void EnsureNoiseTable(int maxSeed, float motionLong, float motionDuration)
-        {
-            if (_cachedNoiseTable != null
-                && _cachedNoiseLong == motionLong
-                && _cachedNoiseDuration == motionDuration
-                && _cachedNoiseTable.Length > maxSeed)
-            {
-                return;
-            }
-
-            if (_cachedNoiseTimes == null || _cachedNoiseLong != motionLong || _cachedNoiseDuration != motionDuration)
-            {
-                var times = new List<float>();
-                float t = motionDuration;
-                while (t < motionLong)
-                {
-                    times.Add(t);
-                    t += motionDuration;
-                }
-                _cachedNoiseTimes = times.ToArray();
-                _cachedNoiseLong = motionLong;
-                _cachedNoiseDuration = motionDuration;
-                _cachedNoiseTable = null;
-                _cachedScaledNoiseTable = null;
-            }
-
-            int oldLen = _cachedNoiseTable?.Length ?? 0;
-            int newLen = Math.Max(maxSeed + 1, Math.Max(oldLen * 2, 128));
-            var table = new float[newLen][];
-            if (_cachedNoiseTable != null)
-            {
-                Array.Copy(_cachedNoiseTable, table, oldLen);
-            }
-
-            int stepCount = _cachedNoiseTimes.Length;
-            for (int s = Math.Max(1, oldLen); s < newLen; s++)
-            {
-                var row = new float[stepCount];
-                float seedY = s * 10f;
-                for (int j = 0; j < stepCount; j++)
-                {
-                    row[j] = Mathf.PerlinNoise(_cachedNoiseTimes[j] * 0.1f, seedY) - 0.5f;
-                }
-                table[s] = row;
-            }
-
-            _cachedNoiseTable = table;
-            _cachedScaledNoiseTable = null;
         }
 
         private static readonly string[] LocalPositionProps = { "m_LocalPosition.x", "m_LocalPosition.y", "m_LocalPosition.z" };
@@ -491,7 +421,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             if (overrideLoop.HasValue)
             {
                 settings.loopTime = overrideLoop.Value;
-                result.wrapMode = overrideLoop.Value ? WrapMode.Loop : WrapMode.Default;
+                result.wrapMode = WrapMode.Default;
             }
             AnimationUtility.SetAnimationClipSettings(result, settings);
 
@@ -516,8 +446,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             int count = srcBindings.Length;
             if (count == 0)
             {
-                _scratchConstKeys[0] = new Keyframe(0f, 0f);
-                _scratchConstKeys[1] = new Keyframe(analysis.AnimTime, 0f);
+                _scratchConstKeys[0] = FlatKey(0f, 0f);
+                _scratchConstKeys[1] = FlatKey(analysis.AnimTime, 0f);
                 AnimationUtility.SetEditorCurve(result, FakeDurationBinding, RentPooledCurve(0, _scratchConstKeys));
                 return;
             }
@@ -529,8 +459,8 @@ namespace com.hhotatea.avatar_pose_library.logic
                 Array.Copy(srcBindings, outBindings, count);
                 Array.Copy(srcCurves, outCurves, count);
                 outBindings[count] = FakeDurationBinding;
-                _scratchConstKeys[0] = new Keyframe(0f, 0f);
-                _scratchConstKeys[1] = new Keyframe(analysis.AnimTime, 0f);
+                _scratchConstKeys[0] = FlatKey(0f, 0f);
+                _scratchConstKeys[1] = FlatKey(analysis.AnimTime, 0f);
                 outCurves[count] = RentPooledCurve(0, _scratchConstKeys);
                 AnimationUtility.SetEditorCurves(result, outBindings, outCurves);
                 return;
@@ -541,8 +471,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             var partialRotations = new List<(EditorCurveBinding binding, AnimationCurve curve)>();
             AppendCompletedCurves(analysis, fxBindings, fxCurves, partialRotations);
             fxBindings.Add(FakeDurationBinding);
-            _scratchConstKeys[0] = new Keyframe(0f, 0f);
-            _scratchConstKeys[1] = new Keyframe(analysis.AnimTime, 0f);
+            _scratchConstKeys[0] = FlatKey(0f, 0f);
+            _scratchConstKeys[1] = FlatKey(analysis.AnimTime, 0f);
             fxCurves.Add(RentPooledCurve(0, _scratchConstKeys));
 
             AnimationUtility.SetEditorCurves(result, fxBindings.ToArray(), fxCurves.ToArray());
@@ -572,7 +502,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             string name)
         {
             result.name = name;
-            result.wrapMode = loop ? WrapMode.Loop : WrapMode.Default;
+            result.wrapMode = WrapMode.Default;
 
             var settings = GetClipSettingsCopy(analysis);
             settings.loopTime = loop;
@@ -612,8 +542,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
 
             outBindings.Add(FakeDurationBinding);
-            _scratchConstKeys[0] = new Keyframe(0f, 0f);
-            _scratchConstKeys[1] = new Keyframe(analysis.AnimTime, 0f);
+            _scratchConstKeys[0] = FlatKey(0f, 0f);
+            _scratchConstKeys[1] = FlatKey(analysis.AnimTime, 0f);
             outCurves.Add(RentPooledCurve(0, _scratchConstKeys));
             AnimationUtility.SetEditorCurves(result, outBindings.ToArray(), outCurves.ToArray());
         }
@@ -658,19 +588,12 @@ namespace com.hhotatea.avatar_pose_library.logic
             var srcHasKeys = analysis.LocomotionHasKeys;
             var srcIsMuscle = analysis.LocomotionIsMuscle;
             int count = srcBindings.Length;
-            bool addNoise = noiseScale != 0f && motionDuration > 0f && motionDuration < motionLong;
-            float[][] scaledNoiseTable = addNoise
-                ? EnsureScaledNoiseTable(count + 1, motionLong, motionDuration, noiseScale)
-                : null;
+            bool addNoise = motionDuration > 0f && motionDuration < motionLong;
+
 
             int outLen = analysis.LocomotionValidCount + 1;
             var outBindings = new EditorCurveBinding[outLen];
             var outCurves = new AnimationCurve[outLen];
-            int stepCount = addNoise ? _cachedNoiseTimes.Length : 0;
-            if (addNoise && (_scratchNoiseKeys == null || _scratchNoiseKeys.Length != stepCount + 2))
-            {
-                _scratchNoiseKeys = new Keyframe[stepCount + 2];
-            }
             var constCurveCache = new Dictionary<float, AnimationCurve>(16);
             int poolCursor = 0;
 
@@ -678,8 +601,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 if (!constCurveCache.TryGetValue(val, out var c))
                 {
-                    _scratchConstKeys[0] = new Keyframe(0f, val);
-                    _scratchConstKeys[1] = new Keyframe(motionLong, val);
+                    _scratchConstKeys[0] = FlatKey(0f, val);
+                    _scratchConstKeys[1] = FlatKey(motionLong, val);
                     c = RentPooledCurve(poolCursor++, _scratchConstKeys);
                     constCurveCache[val] = c;
                 }
@@ -703,14 +626,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 AnimationCurve newCurve;
                 if (addNoise && srcIsMuscle[i])
                 {
-                    _scratchNoiseKeys[0] = new Keyframe(0f, baseVal);
-                    var noiseRow = scaledNoiseTable[seed];
-                    for (int j = 0; j < stepCount; j++)
-                    {
-                        _scratchNoiseKeys[j + 1] = new Keyframe(_cachedNoiseTimes[j], baseVal + noiseRow[j]);
-                    }
-                    _scratchNoiseKeys[stepCount + 1] = new Keyframe(motionLong, baseVal);
-                    newCurve = RentPooledCurve(poolCursor++, _scratchNoiseKeys);
+                    newCurve = IdleCurve(baseVal, motionLong, motionDuration, seed, noiseScale);
                 }
                 else
                 {
@@ -733,7 +649,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             var result = Object.Instantiate(source);
             result.name = name;
             result.wrapMode = source.wrapMode;
-            var settings = CloneSettings(baseSettings);
+            var settings = AnimationUtility.GetAnimationClipSettings(source);
             settings.loopTime = source.wrapMode == WrapMode.Loop || baseSettings.loopTime;
             settings.level = newLevel;
             AnimationUtility.SetAnimationClipSettings(result, settings);
@@ -907,16 +823,11 @@ namespace com.hhotatea.avatar_pose_library.logic
             var appSettings = DynamicVariables.Settings;
             float motionLong = appSettings.motionLong;
             float motionDuration = appSettings.motionDuration;
-            bool addNoise = noiseScale != 0f && motionDuration > 0f && motionDuration < motionLong;
-            if (addNoise)
-            {
-                EnsureNoiseTable(curves.Length, motionLong, motionDuration);
-            }
+            bool addNoise = motionDuration > 0f && motionDuration < motionLong;
+
 
             var outBindings = new List<EditorCurveBinding>(curves.Length);
             var outCurves = new List<AnimationCurve>(curves.Length);
-            int stepCount = addNoise ? _cachedNoiseTimes.Length : 0;
-
             int seed = 0;
             for (int i = 0; i < curves.Length; i++)
             {
@@ -931,21 +842,13 @@ namespace com.hhotatea.avatar_pose_library.logic
                 AnimationCurve newCurve;
                 if (addNoise && MuscleNameSet.Contains(binding.propertyName))
                 {
-                    var outKeys = new Keyframe[stepCount + 2];
-                    outKeys[0] = new Keyframe(0f, baseVal);
-                    var noiseRow = _cachedNoiseTable[seed];
-                    for (int j = 0; j < stepCount; j++)
-                    {
-                        outKeys[j + 1] = new Keyframe(_cachedNoiseTimes[j], baseVal + noiseRow[j] * noiseScale);
-                    }
-                    outKeys[stepCount + 1] = new Keyframe(motionLong, baseVal);
-                    newCurve = new AnimationCurve(outKeys);
+                    newCurve = IdleCurve(baseVal, motionLong, motionDuration, seed, noiseScale);
                 }
                 else
                 {
                     newCurve = new AnimationCurve(
-                        new Keyframe(0f, baseVal),
-                        new Keyframe(motionLong, baseVal));
+                        FlatKey(0f, baseVal),
+                        FlatKey(motionLong, baseVal));
                 }
 
                 outBindings.Add(binding);
@@ -1014,7 +917,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                     if (keys[k].time > maxTime) { maxTime = keys[k].time; maxValue = keys[k].value; }
                 }
 
-                var c = new AnimationCurve(new Keyframe(0f, Mathf.Lerp(minValue, maxValue, time)));
+                var c = new AnimationCurve(FlatKey(0f, Mathf.Lerp(minValue, maxValue, time)));
                 outBindings.Add(binding);
                 outCurves.Add(c);
             }
@@ -1124,8 +1027,8 @@ namespace com.hhotatea.avatar_pose_library.logic
         private static AnimationCurve CreateDurationMarkerCurve(float duration)
         {
             return new AnimationCurve(
-                new Keyframe(0f, 0f),
-                new Keyframe(duration, 0f));
+                FlatKey(0f, 0f),
+                FlatKey(duration, 0f));
         }
 
         private static void AddDurationMarkerCurveWorkaround(AnimationClip clip, float duration)
@@ -1261,8 +1164,8 @@ namespace com.hhotatea.avatar_pose_library.logic
                     }
 
                     var curve = new AnimationCurve(
-                        new Keyframe(0f, value),
-                        new Keyframe(1f / 60f, value));
+                        FlatKey(0f, value),
+                        FlatKey(1f / 60f, value));
 
                     bindingIndices.Add(key, resetBindings.Count);
                     resetBindings.Add(binding);

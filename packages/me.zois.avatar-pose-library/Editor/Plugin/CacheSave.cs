@@ -21,8 +21,8 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         public CacheSave(string guid)
         {
-            fileName = guid;
-            filePath = EnsureFilePath(Path.ChangeExtension(guid, "asset"));
+            fileName = "curves2-" + guid;
+            filePath = EnsureFilePath(Path.ChangeExtension(fileName, "asset"));
             cacheAsset = AssetDatabase.LoadAssetAtPath<CacheModel>(filePath);
             if (cacheAsset == null)
             {
