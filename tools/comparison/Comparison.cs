@@ -15,7 +15,7 @@ using com.hhotatea.avatar_pose_library.model;
 using nadena.dev.ndmf;
 using Object = UnityEngine.Object;
 
-public static class Comparison
+public static partial class Comparison
 {
     const string Scene = "Assets/Input/Avatar.unity";
     static readonly List<string> Lines = new List<string>();

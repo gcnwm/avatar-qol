@@ -85,6 +85,11 @@ public sealed class Batch : ICallbacks
                         assemblyNames = new[] { "com.hhotatea.avatar-pose-library.Tests.Editor" }
                     }));
                     return;
+                case "seed": case "old": case "open": case "edit": case "again":
+                case "back": case "restored": case "late":
+                    typeof(Comparison).GetMethod("Upgrade").Invoke(null, new object[] { stage });
+                    break;
+                case "measure": Comparison.Measure(); break;
                 case "create": Comparison.Create(); break;
                 case "legacy": Comparison.Legacy(); break;
                 case "plain":
@@ -181,7 +186,19 @@ public sealed class Batch : ICallbacks
         }
         catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
     }
-    public void RunStarted(ITestAdaptor tests) {}
+    public void RunStarted(ITestAdaptor tests)
+    {
+        File.WriteAllLines("discovered.txt", Leaves(tests)
+            .Select(t => t.FullName));
+    }
+
+    static System.Collections.Generic.IEnumerable<ITestAdaptor> Leaves(ITestAdaptor test)
+    {
+        if (test.IsTestAssembly && !test.Name.StartsWith("com.hhotatea.avatar-pose-library.Tests.Editor")) yield break;
+        if (!test.IsSuite) yield return test;
+        else foreach (var child in test.Children)
+            foreach (var item in Leaves(child)) yield return item;
+    }
     public void TestStarted(ITestAdaptor test) {}
     public void TestFinished(ITestResultAdaptor result) {}
 }

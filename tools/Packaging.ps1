@@ -1,3 +1,4 @@
+function New-Distribution {
 #requires -Version 7.2
 param([string]$Package)
 $ErrorActionPreference = 'Stop'
@@ -93,3 +94,5 @@ foreach ($folder in $folders) {
     url = 'https://vpm.zois.me/index.json'
     packages = $packages
 } | ConvertTo-Json -Depth 14 | Set-Content "$out/index.json" -Encoding utf8NoBOM
+
+}

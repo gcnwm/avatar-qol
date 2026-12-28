@@ -1,0 +1,88 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &651756955251723052
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5854363087861430497}
+  - component: {fileID: 4284854140598424138}
+  m_Layer: 0
+  m_Name: Base
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5854363087861430497
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 651756955251723052}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4284854140598424138
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 651756955251723052}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50a4ff4bbe9d7e94d87e1d2b7eb12833, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  data:
+    name: Test
+    thumbnail: {fileID: 2800000, guid: a5337c7819a38a14aac398fe87af2ed7, type: 2}
+    categories:
+    - name: Group
+      thumbnail: {fileID: 0}
+      poses:
+      - name: Smile
+        autoThumbnail: 1
+        thumbnail: {fileID: 0}
+        beforeAnimationClip: {fileID: 0}
+        afterAnimationClip: {fileID: 0}
+        animationClip: {fileID: 7400000, guid: f79b8050d908662419f7eb7383b8f9a8, type: 2}
+        audioClip: {fileID: 0}
+        target: {fileID: 0}
+        tracking:
+          head: 1
+          arm: 1
+          foot: 1
+          finger: 1
+          locomotion: 1
+          fx: 1
+          motionSpeed: 1
+          loop: 1
+      target: {fileID: 0}
+    enableHeightParam: 1
+    enableSpeedParam: 1
+    enableMirrorParam: 1
+    enableTrackingParam: 1
+    enableDeepSync: 1
+    enablePoseSpace: 1
+    enableUseCache: 0
+    enableAutoResetAnim: 1
+    enableLocomotionAnimator: 1
+    enableFxAnimator: 1
+    suppressAdditiveAnimator: 1
+    parameterOverride: 
+    debugForceBuildError: 0
+    target: {fileID: 0}
+    settings: {fileID: 0}
+    writeDefaultType: 0
+  isInitialized: 0
