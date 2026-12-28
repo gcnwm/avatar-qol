@@ -893,6 +893,29 @@ namespace Zois.AvatarPoseLibrary.Tests
         }
 
         [Test]
+        public void RepaintsAndContinuousImportsCannotStarvePreview()
+        {
+            var lib = root.AddComponent<AvatarPoseLibrary>();
+            lib.isInitialized = true;
+            lib.data = new AvatarPoseData();
+            var ui = (AvatarPoseLibraryEditor)Editor.CreateEditor(lib);
+            try
+            {
+                var pose = new PoseEntry { animationClip = Pose(0) };
+                ui.QueuePreview(new[] { pose }, 10);
+                for (int i = 1; i <= 4; i++)
+                    ui.QueuePreview(new[] { pose, new PoseEntry { animationClip = pose.animationClip } }, 10 + .01 * i);
+                Assert.AreEqual(10.05, ui.AutoCoalesceUntil, 1e-6);
+                for (int i = 1; i <= 5; i++)
+                {
+                    ui.QueuePreview(new[] { new PoseEntry { animationClip = Pose(i) } }, 10 + .04 * i);
+                    Assert.AreEqual(Math.Min(10.2, 10.05 + .04 * i), ui.AutoCoalesceUntil, 1e-6);
+                }
+            }
+            finally { Object.DestroyImmediate(ui); }
+        }
+
+        [Test]
         public void RapidSuccessionClipsCoalesceIntoOnePreviewRequest()
         {
             var folder = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "Coalesce" + Guid.NewGuid().ToString("N")));

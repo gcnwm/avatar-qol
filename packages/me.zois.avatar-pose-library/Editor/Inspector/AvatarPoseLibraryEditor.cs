@@ -40,7 +40,10 @@ namespace com.hhotatea.avatar_pose_library.editor
         readonly List<PoseEntry> visiblePoses=new();
         readonly HashSet<AnimationClip> deferred=new();
         readonly HashSet<PoseEntry> pendingAutoPoses=new();
-        double autoCoalesceUntil;
+        readonly HashSet<AnimationClip> pendingClips = new();
+        internal double AutoCoalesceUntil { get; private set; }
+        double autoDeadline;
+        const double MaxAutoWaitSeconds = 0.2;
         const double AutoCoalesceWindowSeconds=0.05;
         Vector2 savedScroll;
         string lastQuery="";
@@ -71,6 +74,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             Undo.undoRedoPerformed -= ResetView;
             EditorApplication.update -= PumpCoalescedPreview;
+            pendingClips.Clear();
             pendingAutoPoses.Clear();
             queued=false;
             PreviewService.DetachInspector(this);
@@ -78,15 +82,21 @@ namespace com.hhotatea.avatar_pose_library.editor
         }
 
         internal void QueuePreview(IEnumerable<PoseEntry> poses)
+            => QueuePreview(poses, EditorApplication.timeSinceStartup);
+
+        internal void QueuePreview(IEnumerable<PoseEntry> poses, double now)
         {
             if (poses == null) return;
             bool added = false;
             foreach (var p in poses)
             {
-                if (p != null && p.animationClip && pendingAutoPoses.Add(p)) added = true;
+                if (p == null || !p.animationClip) continue;
+                pendingAutoPoses.Add(p);
+                added |= pendingClips.Add(p.animationClip);
             }
-            if (!added && pendingAutoPoses.Count == 0) return;
-            autoCoalesceUntil = EditorApplication.timeSinceStartup + AutoCoalesceWindowSeconds;
+            if (!added) return;
+            if (!queued) autoDeadline = now + MaxAutoWaitSeconds;
+            AutoCoalesceUntil = Math.Min(autoDeadline, now + AutoCoalesceWindowSeconds);
             if (!queued)
             {
                 queued = true;
@@ -104,6 +114,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 return;
             }
             var batchPoses = pendingAutoPoses.ToArray();
+            pendingClips.Clear();
             pendingAutoPoses.Clear();
             queued = false;
             if (!this || !target) return;
@@ -129,11 +140,12 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (!this || !target)
             {
                 EditorApplication.update -= PumpCoalescedPreview;
+                pendingClips.Clear();
                 pendingAutoPoses.Clear();
                 queued = false;
                 return;
             }
-            if (EditorApplication.timeSinceStartup < autoCoalesceUntil) return;
+            if (EditorApplication.timeSinceStartup < AutoCoalesceUntil) return;
             FlushPendingPreviews(progress: true);
         }
         void ResetView()
