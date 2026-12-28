@@ -1,32 +1,32 @@
 ---
 name: release
-description: 打包和发布本仓库的 VPM 包。生成 ZIP 或 VPM 索引、修改版本号或 versions.json、准备 Release、验证安装与回退时使用。
+description: Package and release VPM packages in this repository. Use when generating ZIPs or the VPM index, changing version numbers or versions.json, preparing a release, or verifying installation and rollback.
 ---
 
-# 打包与发布
+# Packaging and release
 
-## 打包
+## Packaging
 
-`tools/check.ps1 Build` 只打包，`Full` 会连同全部测试一起做，见 [testing](../testing/SKILL.md)。打包把 ZIP 和索引写到 `dist/`，不发布。打包时会检查许可、GUID、受限资源和版本，已发布的版本不能重复构建。
+`tools/check.ps1 Build` only packages, while `Full` runs all tests as well; see [testing](../testing/SKILL.md). Packaging writes ZIPs and the index to `dist/` without publishing. Packaging checks licenses, GUIDs, restricted assets, and versions. Already-released versions cannot be built again.
 
-## 版本
+## Versions
 
-- 每个包独立编号，标签为 `<包短名>-v<版本>`。包短名取自 `tools/checks/<包名>.json` 的 `tagPrefix`。
-- `versions.json` 按包记录已发布版本。已有版本的 URL 和 SHA-256 不改写，要修就发新版本。
-- 预发行版只标 prerelease，不标为稳定版。
-- 订阅 ID 是 `me.zois.vpm`，索引地址是 `https://vpm.zois.me/index.json`。
+- Each package is versioned independently with the tag `<package-short-name>-v<version>`. The package short name comes from `tagPrefix` in `tools/checks/<package-name>.json`.
+- `versions.json` records released versions per package. Never overwrite the URL or SHA-256 of an existing version. Release a new version to fix issues.
+- Mark pre-releases only as prerelease, never as stable.
+- The feed ID is `me.zois.vpm`, and the index URL is `https://vpm.zois.me/index.json`.
 
-## 发布前
+## Before release
 
-1. 跑完发布前那一档测试，见 [testing](../testing/SKILL.md)。
-2. 在隔离工程用 vrc-get 验证新装、从官方包迁移、重复安装和回退。不用单独测 ALCOM，它基于 vrc-get。
-3. 恢复备份后，核对锁文件与原来一致。
-4. 数据丢失、许可、构建或回退问题没解决，就不发布。
+1. Run the pre-release test tier; see [testing](../testing/SKILL.md).
+2. In an isolated project, use vrc-get to verify fresh installation, migration from the official package, reinstallation, and rollback. No separate ALCOM test is needed since it is based on vrc-get.
+3. After restoring the backup, verify that the lockfile matches the original.
+4. Do not release if data loss, license, build, or rollback issues remain unresolved.
 
-## 发布
+## Release
 
-先征得所有者同意，再做下面的事：
+Get owner approval before doing the following:
 
-1. 签名提交和标签。
-2. 上传已验收的 ZIP，更新索引。
-3. 匿名下载，核对 SHA-256，再验证一次安装和回退。
+1. Sign the commit and tag.
+2. Upload the verified ZIP and update the index.
+3. Download anonymously, verify the SHA-256, and verify installation and rollback again.

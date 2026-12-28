@@ -1,27 +1,29 @@
 # APL Next
 
-APL Next 可以在 Unity 中为 VRChat Avatar 创建姿势菜单。当前版本是 2.0.0-alpha.1，尚未发布。
+[中文](README.zh-CN.md)
 
-## 本地使用
+APL Next creates pose menus for VRChat avatars in Unity. The current version is 2.0.0-alpha.1 and is not released yet.
 
-以下步骤适用于没有安装官方包的工程。使用 Unity 2022.3.22f1。先在项目副本中安装 VRChat Avatars SDK 3.10.7、NDMF 1.15.4 和 Modular Avatar 1.20.1。然后在 Unity Package Manager 中选择从磁盘安装，打开 `packages/me.zois.avatar-pose-library/package.json`。
+## Local usage
 
-装过旧版 Folder Import 的用户请先卸载再安装。如果项目已有官方 AvatarPoseLibrary，请先备份完整项目并检查其他包是否依赖它。不要让两套组件脚本同时存在。依赖冲突未解决前请继续使用旧版。需要回退时关闭 Unity，恢复完整备份。
+The following steps apply to projects that do not have the official package installed. Use Unity 2022.3.22f1. First, install VRChat Avatars SDK 3.10.7, NDMF 1.15.4, and Modular Avatar 1.20.1 in a copy of your project. Then, in the Unity Package Manager, choose **Add package from disk** and open `packages/me.zois.avatar-pose-library/package.json`.
 
-## 从官方 1.2.44 升级
+Users who installed an older Folder Import version must uninstall it before installing this package. If the project already has the official AvatarPoseLibrary, back up the full project first and check whether other packages depend on it. Do not allow both sets of component scripts to exist at the same time. Keep using the older version until dependency conflicts are resolved. To roll back, close Unity and restore the full backup.
 
-已有官方包的工程请走下面的换包流程。先在工程副本操作，关闭 Unity，在本仓库根目录用 PowerShell 7 执行。把工程路径改为副本的实际位置。工具在源码仓库的 tools/migration 下，发行 ZIP 不含工具。
+## Upgrading from the official 1.2.44
+
+For projects that already have the official package, follow the package-switching process below. Work on a copy of the project first, close Unity, and run the commands from the root of this repository in PowerShell 7. Change the project path to the actual location of your copy. The tools are under tools/migration in the source repository; release ZIPs do not include these tools.
 
 ~~~powershell
-$project = Read-Host 'Unity 工程副本的完整路径'
+$project = Read-Host 'Full path to the Unity project copy'
 ./tools/migration/Check.ps1 -Project $project
 ./tools/migration/Snapshot.ps1 -Project $project -WhatIf
 ./tools/migration/Snapshot.ps1 -Project $project
 ~~~
 
-1. 看到「不能升级」先解决硬依赖或重复脚本。「需要先处理」请逐个核对列出的版本、代码和程序集。双份脚本可能让 Unity 无法编译，也会阻止包内提示运行。先备份，再移除手动导入的脚本副本及对应 meta，保留自己的场景和 Prefab。重新检查后再继续。
-2. 记下备份编号。工程内 .apl-backups 目录包含完整 Assets、Packages 和 ProjectSettings 及 SHA-256 清单。请预留多份工程的空间，另存一份离线备份，不要提交或分发它。外部依赖需单独保留。工具遇到目录链接会停止。
-3. 在本地注册此包，再安装。等待 vrc-get 列出将移除的官方包。清单不符或出现其他移除项就取消。
+1. If you see "不能升级" (cannot upgrade), resolve hard dependencies or duplicate scripts first. For "需要先处理" (action required first), check each listed version, script, and assembly one by one. Duplicate scripts can prevent Unity from compiling and block in-package prompts from running. Back up first, then remove manually imported script copies and their meta files while keeping your own scenes and prefabs. Run the check again before continuing.
+2. Note the backup ID. The .apl-backups directory inside the project contains full copies of Assets, Packages, and ProjectSettings along with a SHA-256 manifest. Reserve enough disk space for multiple copies of the project, save an offline copy separately, and do not commit or distribute it. Keep external dependencies separately. The tool stops if it encounters directory links.
+3. Register this package locally, then install it. Wait for vrc-get to list the official package to be removed. Cancel if the list does not match or if other removals appear.
 
 ~~~powershell
 $package = (Resolve-Path packages/me.zois.avatar-pose-library).Path
@@ -29,71 +31,71 @@ vrc-get user-package add $package
 vrc-get install --offline --prerelease -p $project me.zois.avatar-pose-library 2.0.0-alpha.1
 ~~~
 
-4. 打开工程检查组件、菜单、参数和构建。若出现 CS2001，请先看下方的故障排查。库、组和姿势的官方默认图标会显示为自有图标，设置菜单文字有所不同。主动留空和自定义图标保持原样。仅打开不会重写引用。编辑姿势名称等内容可能按旧版规则改变参数名，请同步修改各平台工程。
-5. 完整回退时关闭 Unity，执行下面的命令。核对清单后输入 RESTORE。工具会再次备份当前工程，然后完整替换三个目录并逐项校验。只换回旧包会保留场景修改，旧版重新保存组件会丢失姿势库匹配用的标识，后续更新可能新增重复项。
+4. Open the project and check components, menus, parameters, and builds. If CS2001 appears, see Troubleshooting below first. The official default icons for libraries, groups, and poses will appear as this package's own icons, and the settings menu text will differ. Intentionally blank icons and custom icons remain unchanged. Simply opening the project does not rewrite references. Editing items such as pose names may change parameter names according to the legacy rules, so update projects for all platforms accordingly.
+5. For a full rollback, close Unity and run the commands below. Verify the manifest, then enter RESTORE. The tool backs up the current project again, then replaces all three directories completely and verifies each item. Switching back to the old package alone preserves scene modifications, and re-saving the component in the old version loses the IDs used for Pose Library matching, which may add duplicates in future updates.
 
 ~~~powershell
-$backup = Read-Host '升级前备份编号'
+$backup = Read-Host 'Pre-upgrade backup ID'
 ./tools/migration/Snapshot.ps1 -Project $project -Restore $backup -WhatIf
 ./tools/migration/Snapshot.ps1 -Project $project -Restore $backup
 ~~~
 
-### 故障排查
+### Troubleshooting
 
-换包或回退后，如果 **CS2001** 指向已移除包中的源文件，请等导入完成，关闭并重新打开 Unity。若仍报同样的错，关闭 Unity，将工程副本中的 `Library/Bee` 缓存目录移到工程外，重新打开工程让 Unity 重建缓存。不要删除 `Assets` 或 `Packages`。如果错误持续，恢复升级前的备份。如果路径指向仍在使用的包，请先检查安装是否完整。
+After switching packages or rolling back, if **CS2001** points to a source file in a removed package, wait for import to finish, then close and reopen Unity. If the same error persists, close Unity, move the `Library/Bee` cache directory in the project copy outside the project, and reopen the project so Unity rebuilds the cache. Do not delete `Assets` or `Packages`. If the error continues, restore the pre-upgrade backup. If the path points to a package that is still in use, check that the installation is complete first.
 
-## 从动画建立姿势组
+## Creating pose groups from animations
 
-1. 在 Avatar 下的对象上添加 AvatarPoseLibrary 组件，点击「初始化姿势库」。
-2. 把 Project 中的文件夹、动画、FBX 或展开后的片段拖到顶部。每个文件夹生成同名组，默认包含子目录。想分开管理时先勾选「按子文件夹建组」。也可以直接拖到某组追加。
-3. 在列表或网格里点击姿势，向下查看详情。可设置名称、前后动画、循环、速度、音频、追踪和菜单目标。要使用自己的图标，请关闭「自动图标」并指定图标。
-4. 在「组设置」调整组名、菜单、图标与顺序。库的「高级设置」包含参数、写入默认值和动画生成选项。同一个 Avatar 下同名库的全局开关会联动，参数标识覆盖和菜单目标独立保留。
+1. Add the AvatarPoseLibrary component to an object under your Avatar and click "Initialize library".
+2. Drag folders, animations, FBXs, or expanded clips from the Project window to the top area. Each folder creates a group with the same name and includes subfolders by default. To manage them separately, check "Create a group for each subfolder" first. You can also drag directly onto an existing group to append.
+3. Click a pose in the list or grid and scroll down to view its details. You can set the name, before and after animations, loop, playback speed, audio, tracking, and menu target. To use your own icon, turn off "Auto icon" and assign an icon.
+4. In "Settings", adjust the group name, menu, icon, and order. The library's "Advanced" section contains options for parameters, Write Defaults, and animation generation. Global toggles for libraries with the same name under the same Avatar are linked, while parameter overrides and target menus are kept separate.
 
-## 整理和同步
+## Organizing and syncing
 
-- 搜索组名、姿势名或动画名。按 Ctrl 多选或 Shift 连选，可批量改名、改速度、切换追踪和循环。拖到姿势上方插入，拖到组标题移至组尾。删除和编辑均可撤销。
-- 点击组旁的「同步」，选择项目内的来源文件夹，核对差异后确认追加。组内按资源及其片段去重。同名的不同资源可以并存，也可以跨组复用。
-- 同步会保留原有名称、顺序和设置。离开来源文件夹的条目不会被删除。来源及缺失标记只供本次检查使用，下次同步请重新选择文件夹。
+- Search by group name, pose name, or animation name. Hold Ctrl for multi-select or Shift for range select to batch rename, change speed, or toggle tracking and loop. Drag onto a pose to insert above it, or drag onto a group header to move to the end of the group. Both deletions and edits can be undone.
+- Click "Sync" next to a group, select a source folder inside the project, review the differences, and confirm to append. Duplicates within a group are filtered by asset and clip. Different assets with the same name can coexist, and assets can be reused across groups.
+- Syncing preserves existing names, order, and settings. Items that are no longer in the source folder are not deleted. Source and missing markers are only for the current check; select the folder again for the next sync.
 
-## 预览
+## Previews
 
-选中姿势后点击「生成预览」。没有选择时处理当前搜索和展开范围内的姿势。「组设置」中可以单独生成本组预览。自动预览默认关闭，开启后只处理可见项。首次准备角色可能会让编辑器暂停数秒，逐张生成期间可以取消。
+Select poses and click "Generate previews". When nothing is selected, it processes poses within the current search and expanded groups. In "Settings", you can generate previews for that group alone. Auto-preview is off by default; when enabled, it only processes visible items. Preparing the avatar for the first time may pause the editor for a few seconds, and you can cancel while images are generated one by one.
 
-切换视图和打开详情会复用图片。关闭 Inspector、取消或单张失败时，已完成的图仍留在 128 MiB 内存缓存里。手动清理、切换角色或场景、删除角色、进入播放模式和脚本重载会清空缓存。遇到「可能过期」时可点击「重新生成」。
+Switching views and opening details reuse existing images. When you close the Inspector, cancel, or a single image fails, completed images stay in the 128 MiB memory cache. Manual clearing, switching avatars or scenes, deleting the avatar, entering Play mode, and script reloads clear the cache. If you see "May be outdated", click "Regenerate".
 
-预览和构建自动图标都在 Modular Avatar 处理后、AAO 优化前取图。预览为 256 像素，默认构建图为 64 像素。动画中仅供其他角色使用的路径会被忽略。若目标在处理后消失，可悬停查看警告。VRCFury 等其他裁剪插件尚未验证。请先退出动画预览和播放模式。构建时若已开启动画预览，将保留原图标。
+Both previews and build-time Auto icons capture images after Modular Avatar processing and before AAO optimization. Previews are 256 pixels, and default build icons are 64 pixels. Animation paths meant only for other avatars are ignored. If a target disappears after processing, hover to view the warning. Compatibility with other stripping plugins such as VRCFury is not yet verified. Exit animation preview and Play mode first. If animation preview is active during a build, existing icons are kept.
 
-## 把姿势带到另一个角色
+## Moving poses to another avatar
 
-在来源组件点「保存为姿势库」，选择一组、多组或全部组，保存为项目内的 .asset。它引用原动画、音频和图标，不复制素材。选中该资产可以检查组数、姿势和缺失项。
+On the source component, click "Save as library", choose one, multiple, or all groups, and save it as a .asset file inside the project. It references the original animations, audio, and icons without copying assets. Select the asset to inspect the number of groups, poses, and missing items.
 
-在目标组件点「应用姿势库」，选择资产并核对差异。默认选择「更新已有姿势」，保留已经改过的内容。要使用来源版本，请勾选对应姿势或组信息。「另存为新组」会另建独立组，替换选定组会移除确认列表里的条目。库级开关和菜单需在保存及应用时分别选择。
+On the target component, click "Apply library", choose the asset, and review the differences. "Update poses" is selected by default and keeps your existing changes. To use the source version, check the corresponding pose or group info. "Copy to new group" creates a new independent group, while replacing a selected group removes the poses listed in the confirmation. Library-level toggles and menus must be chosen separately when saving and applying.
 
-缺少素材时可以重新指定或跳过。如果只有角色专属路径不存在，确认不需要这些曲线后可选择忽略缺失路径。应用后用目标角色重新生成预览。需要撤销时按 Ctrl+Z。
+When assets are missing, you can reassign or skip them. If only avatar-specific paths are missing, you can choose to ignore missing paths after confirming those curves are not needed. Regenerate previews using the target avatar after applying. Press Ctrl+Z if you need to undo.
 
-列表下方的横条可以拖动调整高度。图片数量超过缓存容量时优先生成可见和已选项，其余滚动到时生成。
+Drag the bar below the list to adjust its height. When the number of images exceeds cache capacity, visible and selected items generate first, and the rest generate as you scroll.
 
-## 语言、图标与检查
+## Language, icons, and checks
 
-在面板底部选择界面语言，默认跟随 Unity。列表或网格、列表高度、自动预览保存在本机。高级设置中的菜单语言随角色保存，选「原版英文菜单」保留原有英文输出，用户命名不翻译。同名合并组使用首个组件的菜单语言。展开预设可查看各开关的目标状态。清除构建缓存的入口也在高级设置中。
+Choose the interface language at the bottom of the panel; it follows Unity by default. List or grid view, list height, and auto-preview are saved locally. Menu language in Advanced is saved with the avatar; choosing "Original English" keeps the original English output, and user-defined names are not translated. Merged groups with the same name use the menu language of the first component. Expand presets to see the target state of each toggle. The option to clear the build cache is also in Advanced.
 
-打开姿势详情，启用自动图标会在构建时生成。关闭后可指定自定义图片。生成预览后可点「将预览另存为图标」，在 Assets 下选择新 PNG。操作会关闭自动图标。撤销恢复原设置，保留导出的文件。
+Open Pose details; enabling Auto icon generates icons during build. When disabled, you can assign a custom image. After generating a preview, click "Save preview as icon" and choose a new PNG inside Assets. This action turns off Auto icon. Undoing restores the previous settings while keeping the exported file.
 
-点标题行「检查」查看当前问题，点结果定位，展开查看找不到的动画目标。参数预算和菜单可达性依据当前组件估算，其他插件的后续处理可能改变结果。普通提醒只在此处展示。构建时 APL 只向 NDMF 报告影响上传的问题。同名同类型参数可共享。开启「同步额外参数」会同步手指、动作和播放状态，生成 FX 层时也同步姿势特效。
+Click "Check" in the header row to view current issues, click a result to locate it, and expand to see missing animation targets. Parameter budget and menu reachability are estimated from the current component; subsequent processing by other plugins may change the result. General notices are shown only here. During a build, APL reports to NDMF only the issues that affect uploading. Parameters with the same name and type can be shared. Enabling "Sync extra parameters" syncs fingers, motion, and playback state, and also syncs pose FX when the FX layer is generated.
 
-## 兼容性
+## Compatibility
 
-在 Unity 2022.3.22f1 的合成人形角色上，AAO 1.9.26、lilToon 2.4.1、Floor Adjuster 1.1.2 和 NDMF Mesh Simplifier 0.3.0 分别测试时，预览与同尺寸构建图标一致。图标在减面前生成。lilycalInventory 1.5.2 的 Prop 单独使用以及与 AAO、lilToon、Floor Adjuster 组合时，预览与同尺寸图标一致。
+On a synthetic humanoid avatar in Unity 2022.3.22f1, when tested individually with AAO 1.9.26, lilToon 2.4.1, Floor Adjuster 1.1.2, and NDMF Mesh Simplifier 0.3.0, previews match build icons of the same size. Icons are generated before mesh decimation. With lilycalInventory 1.5.2 Prop used alone or combined with AAO, lilToon, and Floor Adjuster, previews match icons of the same size.
 
-Av3Emulator 3.5.2 实测中，GoGo Loco 1.8.6 和 APL 同时开启时，手臂跟随 APL，移动保持锁定。两者都关闭后恢复追踪和移动。建议先关掉当前姿势再切换系统。VRCFury 仅检查了安装后的构建，具体功能未验证。
+In testing with Av3Emulator 3.5.2, when GoGo Loco 1.8.6 and APL are enabled at the same time, the arms follow APL and locomotion stays locked. Tracking and locomotion return once both are turned off. It is recommended to turn off the current pose before switching systems. For VRCFury, only builds with it installed were checked; specific features are not verified.
 
-合成角色首次生成 10、85、500、1000 张预览，基础环境约需 0.43、0.83、2.74、5.06 秒，安装 AAO 1.9.26 后约需 0.80、1.14、3.14、5.54 秒。实际用时取决于角色和插件。预览期间会创建专用临时资产目录，意外退出后下次启动会核对目录名和 GUID，再清理匹配的目录。
-已知限制包括音频实际出声、播放倍率、VRCFury 具体功能和 Quest 构建均未验证。
+On the synthetic avatar, generating 10, 85, 500, and 1000 previews for the first time takes about 0.43, 0.83, 2.74, and 5.06 seconds in the base environment, and about 0.80, 1.14, 3.14, and 5.54 seconds with AAO 1.9.26 installed. Actual time depends on the avatar and plugins. During preview generation, a dedicated temporary asset directory is created; after an unexpected exit, the next startup verifies the directory name and GUID before cleaning up matching directories.
+Known limitations: actual audio playback, playback speed multiplier, specific VRCFury features, and Quest builds are not verified.
 
-## 日志与诊断
+## Logs and diagnostics
 
-在 Unity 的 **Window → General → Console** 搜索 `[APL]`。默认只输出错误和警告。需要排查耗时或缓存时，在 APL Next Inspector 的 **高级设置** 开启 **详细日志**，再重现问题。开关保存在本机，不随角色保存。
+Search for `[APL]` in Unity's **Window → General → Console**. By default, only errors and warnings are logged. When troubleshooting timing or caching, turn on **Verbose logging** in **Advanced** in the APL Next Inspector and reproduce the issue. This toggle is saved locally and not with the avatar.
 
-点击 **高级设置 → 复制诊断信息** 将纯文本放入剪贴板。内容包括版本、平台、组件设置、动画资源、参数、检查结果及本次 Unity 编辑器会话内最近 50 条 APL 错误和带异常的警告（含级别与堆栈）。重新编译和进出播放模式后仍可查看，关闭编辑器后清空。不会自动保存文件、联网或发送。
+Click **Advanced → Copy diagnostics** to copy plain text to the clipboard. It includes the version, platform, component settings, animation assets, parameters, check results, and the last 50 APL errors and warnings with exceptions (including severity level and stack trace) from the current Unity Editor session. They remain available after recompilation and entering or exiting Play mode, and are cleared when the editor closes. Nothing is automatically saved to a file, connected to the network, or sent.
 
-**分享前请检查内容。** 角色、对象层级、姿势、分组、动画、文件名和工程内路径按原文保留。只将工程根目录和用户目录前缀分别缩写为 `<Project>` 和 `%USERPROFILE%`。其他路径和错误原文可能包含私人信息，请自行决定发给谁。
+**Review the contents before sharing.** Avatar names, object hierarchies, poses, groups, animations, file names, and in-project paths are kept verbatim. Only the project root and user directory prefixes are shortened to `<Project>` and `%USERPROFILE%`. Other paths and raw error messages may contain private information; decide for yourself who to share them with.
