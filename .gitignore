@@ -1,3 +1,6 @@
 /dist/
-# Junctions to .agents/skills, recreated by: bunx skills install
+# Skills from other projects and the links to all skills, restored by: bunx skills install
+/.agents/skills/fumadocs/
+/.agents/skills/ndmf-plugin-builder/
+/.agents/skills/vrc-get/
 /.claude/skills/

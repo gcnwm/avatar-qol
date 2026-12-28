@@ -23,6 +23,8 @@ See [compatibility](.agents/skills/compatibility/SKILL.md) for reasons and pract
 
 ## Lookup by task
 
+Run `bunx skills install` once after cloning. It restores the skills from other projects listed in `skills-lock.json`.
+
 | Task | See |
 |---|---|
 | Modify components, serialization, assets, preview, or build | [compatibility](.agents/skills/compatibility/SKILL.md) |

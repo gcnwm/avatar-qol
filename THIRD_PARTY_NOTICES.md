@@ -4,16 +4,6 @@
 
 APL Next contains code from [HhotateA/AvatarPoseLibrary](https://github.com/HhotateA/AvatarPoseLibrary) 1.2.44, MIT License, Copyright (c) 2025 HhotateA. Files in its `Resources/` folder have other terms. They are not used or distributed here; the icons and defaults of APL Next are original.
 
-## Agent skills
-
-These folders are copies from other projects under the MIT License. They are not part of any package.
-
-| Folder | Source | Copyright |
-| --- | --- | --- |
-| `.agents/skills/fumadocs` | [fuma-nama/fumadocs](https://github.com/fuma-nama/fumadocs) | Copyright (c) 2023 Fuma |
-| `.agents/skills/ndmf-plugin-builder` | [kurotu/agent-skills-ndmf-plugin](https://github.com/kurotu/agent-skills-ndmf-plugin) | Copyright (c) 2026 kurotu |
-| `.agents/skills/vrc-get` | [kurotu/VRCQuestTools](https://github.com/kurotu/VRCQuestTools) | Copyright (c) 2020 kurotu |
-
 ## MIT License
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
