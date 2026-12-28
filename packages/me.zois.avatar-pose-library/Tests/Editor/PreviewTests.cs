@@ -405,6 +405,114 @@ namespace Zois.AvatarPoseLibrary.Tests
             return request.GetData<Color32>().ToArray();
         }
 
+        Color32[] Single(AnimationClip clip)
+        {
+            var copy = Object.Instantiate(root);
+            try
+            {
+                var links = new ShapeLinks();
+                links.Read(copy);
+                using var generator = new ThumbnailGenerator(copy,256,links);
+                return Own(generator.Capture(clip,lens)).GetPixels32();
+            }
+            finally { Object.DestroyImmediate(copy); }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LimbPixelsMatchIndependentCaptures(bool graph)
+        {
+            HumanSetup();
+            var limb = root.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var patch = Patch("Sleeve",limb,Color.magenta,1.32f);
+            patch.updateWhenOffscreen = false;
+            var reference = new AvatarObjectReference();
+            reference.Set(root.transform.Find("Face").gameObject);
+            patch.gameObject.AddComponent<ModularAvatarBlendshapeSync>().Bindings.Add(
+                new BlendshapeBinding { ReferenceMesh = reference, Blendshape = "Smile", LocalBlendshape = "Smile" });
+            var vertices = patch.sharedMesh.vertices;
+            patch.sharedMesh.vertices = vertices.Select(v => v + Vector3.left*.36f).ToArray();
+            patch.localBounds = new Bounds(Vector3.zero,Vector3.one*5);
+            var clips = Enumerable.Range(0,131).Select(i => {
+                var c = Muscle(i%3*55);
+                foreach(var binding in AnimationUtility.GetCurveBindings(c))
+                    if(binding.type==typeof(Animator) && binding.propertyName.Contains(" ") && binding.propertyName!="Left Arm Down-Up")
+                        AnimationUtility.SetEditorCurve(c,binding,null);
+                if (!graph) AnimationUtility.SetEditorCurve(c,EditorCurveBinding.FloatCurve("Face",typeof(SkinnedMeshRenderer),
+                    "material._Color.r"),AnimationCurve.Constant(0,1,.6f));
+                AnimationUtility.SetEditorCurve(c,EditorCurveBinding.FloatCurve("",typeof(Animator),
+                    "LeftHand.Index.1 Stretched"),AnimationCurve.Constant(0,1,.4f));
+                AnimationUtility.SetEditorCurve(c,EditorCurveBinding.FloatCurve("Face",typeof(SkinnedMeshRenderer),
+                    "blendShape.Smile"),AnimationCurve.Constant(0,1,i%3*45));
+                return c;
+            }).ToArray();
+            var preview = new List<Texture2D>();
+            var timer = Watch.StartNew();
+            foreach (int offset in new[]{0,128})
+                preview.AddRange(Service.Render(avatar,lens,clips.Skip(offset).Take(128).ToArray()));
+            var previewMs = timer.Elapsed.TotalMilliseconds;
+            var build = new Texture2D[clips.Length];
+            var copy = Object.Instantiate(root);
+            timer.Restart();
+            try
+            {
+                var links = new ShapeLinks();
+                links.Read(copy);
+                using var generator = new ThumbnailGenerator(copy,256,links);
+                generator.BeginBatch();
+                var method = typeof(ThumbnailGenerator).GetMethod("CanSampleWithPlayableGraph",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+                Assert.AreEqual(graph,method.Invoke(generator,new object[]{AnimationUtility.GetCurveBindings(clips[0]),AnimationUtility.GetObjectReferenceCurveBindings(clips[0])}));
+                generator.EndBatch();
+                Assert.IsFalse(copy.transform.Find("Sleeve").GetComponent<SkinnedMeshRenderer>().forceMatrixRecalculationPerRender);
+                generator.CaptureBatchReadable(clips,lens,(i,t)=>build[i]=Own(t),(i,e)=>throw e);
+            }
+            finally { Object.DestroyImmediate(copy); }
+            var buildMs = timer.Elapsed.TotalMilliseconds;
+            Assert.IsFalse(patch.forceMatrixRecalculationPerRender);
+            int p = 0, b = 0;
+            for (int i=0;i<clips.Length;i++)
+            {
+                var expected = Single(clips[i]);
+                if(i==0) Assert.IsTrue(expected.Any(pixel=>pixel.r>200 && pixel.b>200 && pixel.g<50));
+                var a = Pixels(preview[i]);
+                var c = build[i].GetPixels32();
+                int dp=0, db=0;
+                for(int j=0;j<expected.Length;j++)
+                {
+                    if(!a[j].Equals(expected[j])) dp++;
+                    if(!c[j].Equals(expected[j])) db++;
+                }
+                if(i<3 || i>=128) Log($"limb graph={graph} index={i} previewDiff={dp} buildDiff={db}");
+                p+=dp; b+=db;
+            }
+            Log($"limb graph={graph} previewMs={previewMs:F2} buildMs={buildMs:F2} previewDiff={p} buildDiff={b}");
+            Assert.Zero(p+b);
+        }
+
+        [Test]
+        public void LitPreviewTracksSceneLight()
+        {
+            var light = Own(new GameObject("Sun")).AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.transform.rotation = Quaternion.Euler(25,180,0);
+            light.intensity = 2;
+            foreach(var renderer in root.GetComponentsInChildren<Renderer>())
+                renderer.sharedMaterial = Own(new Material(Shader.Find("Standard")));
+            var clip = Pose(20);
+            Color32[] Photo() => Pixels(Service.Render(avatar,lens,new[]{clip})[0]);
+            var before = Single(clip);
+            var first = Photo();
+            light.color = Color.red;
+            light.transform.rotation = Quaternion.Euler(25,0,0);
+            var after = Single(clip);
+            var second = Photo();
+            Log($"lighting mismatch={before.Where((c,i)=>!first[i].Equals(c)).Count()}/{after.Where((c,i)=>!second[i].Equals(c)).Count()} center={before[32896]}/{first[32896]} {after[32896]}/{second[32896]}");
+            Assert.IsFalse(before.SequenceEqual(after));
+            Assert.IsTrue(first.SequenceEqual(before) && second.SequenceEqual(after));
+            light.enabled = false;
+            Assert.IsTrue(Photo().SequenceEqual(Single(clip)));
+        }
+
         AnimationClip HumanSetup(bool alternate = false)
         {
             var bones = new List<Transform> { root.transform };
