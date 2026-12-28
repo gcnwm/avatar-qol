@@ -73,11 +73,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 return animator;
             }
-            var anims = data.categories
-                .SelectMany(category => category.poses)
-                .Select(pose => pose.animationClip)
-                .ToArray();
-            var resetClip = MotionBuilder.ResetAnimation(root, anims, clipCache);
+            var resetClip = MotionBuilder.ResetAnimation(root, MotionBuilder.ResetSources(data), clipCache);
 
             foreach (var layer in animator.layers)
             {

@@ -361,6 +361,12 @@ namespace com.hhotatea.avatar_pose_library.logic
                 dirtyState = false;
             }
             if (!environmentReady) EnsureAmbient();
+            // During a build NDMF has emptied this controller, and sampling a pose with it crashes Unity.
+            if (avatarAnimator)
+            {
+                originalController = avatarAnimator.runtimeAnimatorController;
+                avatarAnimator.runtimeAnimatorController = null;
+            }
             avatarGO.SetActive(true);
             hasLinks = links != null && links.HasLinks;
 
@@ -370,10 +376,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 originalCullingMode = avatarAnimator.cullingMode;
                 originalApplyRootMotion = avatarAnimator.applyRootMotion;
-                originalController = avatarAnimator.runtimeAnimatorController;
                 avatarAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 avatarAnimator.applyRootMotion = false;
-                avatarAnimator.runtimeAnimatorController = null;
             }
 
             inBatch = true;
@@ -406,7 +410,6 @@ namespace com.hhotatea.avatar_pose_library.logic
                     {
                         avatarAnimator.cullingMode = originalCullingMode;
                         avatarAnimator.applyRootMotion = originalApplyRootMotion;
-                        avatarAnimator.runtimeAnimatorController = originalController;
                     }
                 }
                 if (AnimationMode.InAnimationMode())
@@ -420,6 +423,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                     dirtyState = false;
                 }
                 if (avatarGO) avatarGO.SetActive(false);
+                if (avatarAnimator) avatarAnimator.runtimeAnimatorController = originalController;
             }
             finally
             {

@@ -234,11 +234,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 var fxVac = cloneCtx.CloneDistinct(cached.paramLayer, VRCAvatarDescriptor.AnimLayerType.FX);
                 if (item.Data.enableAutoResetAnim && avatarRoot != null)
                 {
-                    var anims = item.Data.categories
-                        .SelectMany(category => category.poses)
-                        .Select(pose => pose.animationClip)
-                        .ToArray();
-                    var resetClip = MotionBuilder.ResetAnimation(avatarRoot, anims, clipCache);
+                    var resetClip = MotionBuilder.ResetAnimation(avatarRoot, MotionBuilder.ResetSources(item.Data), clipCache);
                     var freshClipCtx = new CloneContext(cloneCtx.PlatformBindings);
                     var resetMotion = VirtualClip.Clone(freshClipCtx, resetClip);
                     UnityEngine.Object.DestroyImmediate(resetClip);

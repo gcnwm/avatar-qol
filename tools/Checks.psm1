@@ -181,17 +181,11 @@ function Invoke-Timing($dir, $sizes) {
 function Compare-Snapshots($dir, $ref, $mode) {
     foreach ($wd in 'MatchAvatar','OverrideTrue','OverrideFalse') {
         $name = "$wd-$mode.txt"
-        $hash = (Get-FileHash "$dir/$name").Hash
-        if ($hash -ne (Get-FileHash "$ref/$name").Hash) {
-            if ($mode -ne 'plain') { throw "Snapshot mismatch $name" }
-            $original = Get-Content "$ref/$name" -Raw
-            if ((Convert-OfficialRanges $original $name) -cne (Get-Content "$dir/$name" -Raw)) {
-                throw "Snapshot mismatch $name"
-            }
-            "$name differs only by official zero Y/Z duration marker pairs" | Tee-Object "$dir/snapshots.log" -Append
-            continue
-        }
-        "Matched $name $hash" | Tee-Object "$dir/snapshots.log" -Append
+        $expected = Remove-OfficialPlayEdge (Get-Content "$ref/$name" -Raw) $name
+        if ($mode -eq 'plain') { $expected = Convert-OfficialRanges $expected $name }
+        if ($expected -cne (Get-Content "$dir/$name" -Raw)) { throw "Snapshot mismatch $name" }
+        "$name differs only by the official FX layer transition$(if ($mode -eq 'plain') { ' and zero Y/Z duration marker pairs' })" |
+            Tee-Object "$dir/snapshots.log" -Append
     }
 }
 
@@ -202,9 +196,18 @@ function Test-DressedDelta($dir, $ref, $case) {
     $delta = "$dir/delta-$case.txt"
     $labels = [Collections.Generic.List[string]]::new()
     $markers = 0
+    $swaps = @{ Other = 0; Paint = 0 }
     $j = 0
     for ($i = 0; $i -lt $original.Count; $i++) {
         $line = $original[$i]
+        # The official build drops the poses' material swap. APL Next keeps it
+        # in the four poses and restores the original material in Reset.
+        while ($line -cne $actual[$j] -and
+            $actual[$j] -cmatch '^\s+object \S*Proxy\S* \| MeshRenderer m_Materials\.Array\.data\[0\] 0=(Other|Paint)$') {
+            $swaps[$Matches[1]]++
+            "+$($actual[$j])" | Add-Content $delta
+            $j++
+        }
         if ($line -cmatch '^(menu /Dressed/Settings.*?) ((?:SubMenu|Toggle|RadialPuppet) .*?) 128x128 (.*)$') {
             $labels.Add($Matches[1])
             $expected = $Matches[2] + ' 256x256 ' + $Matches[3]
@@ -227,7 +230,9 @@ function Test-DressedDelta($dir, $ref, $case) {
     }
     $names = [Text.Encoding]::UTF8.GetBytes(($labels -join [char]10))
     $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($names))
-    return $j -eq $actual.Count -and $markers -eq $(if ($case -eq 'aao') { 0 } elseif ($case -in 'icons','yaw') { 49 } else { 33 }) -and
+    $posed = $case -notin 'icons','yaw'
+    return $j -eq $actual.Count -and $swaps.Other -eq $(if ($posed) { 4 } else { 0 }) -and
+        $swaps.Paint -eq [int]$posed -and $markers -eq $(if ($case -eq 'aao') { 0 } elseif ($case -in 'icons','yaw') { 49 } else { 33 }) -and
         $labels.Count -eq 26 -and $digest -eq 'DE445A59E6D35E7498F9B2BF90917320672AE4B98FA1C86188C200F482D084E8'
 }
 
@@ -247,7 +252,7 @@ function Compare-Dressed($dir, $ref) {
             (Get-FileHash "$path.normalized.txt").Hash
         }
         if (!(Test-DressedDelta $dir $ref $case)) { $failed += $case }
-        else { Write-Host "$case verified expected menu and duration marker differences. See delta-$case.txt" }
+        else { Write-Host "$case verified expected menu, duration marker and material swap differences. See delta-$case.txt" }
         "$case Next=$($hashes[0]) Reference=$($hashes[1])" | Add-Content "$dir/dressed-comparison.log"
     }
     if ($failed) { throw "Dressed differences: $failed" }

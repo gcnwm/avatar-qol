@@ -887,6 +887,21 @@ namespace Zois.AvatarPoseLibrary.Tests
             return Muscle(1);
         }
 
+        // Without the fix this crashes Unity instead of failing.
+        [Test]
+        public void BuildIconsWithRootController()
+        {
+            var clip=HumanSetup();
+            root.AddComponent<AvatarPoseLibrary>().data=new AvatarPoseData{categories={new PoseCategory{name="Group",
+                poses={new PoseEntry{name="Sample",autoThumbnail=true,animationClip=clip}}}}};
+            var expected=Build(false,clip).GetPixels32();
+            var controller=Own(new UnityEditor.Animations.AnimatorController{name="Root"});
+            controller.AddLayer("Root");
+            controller.layers[0].stateMachine.AddState("Idle").motion=clip;
+            root.GetComponent<Animator>().runtimeAnimatorController=controller;
+            CollectionAssert.AreEqual(expected,Build(false,clip).GetPixels32());
+        }
+
         [Test]
         public void TransferBody()
         {
