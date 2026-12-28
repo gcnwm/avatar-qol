@@ -16,7 +16,7 @@ namespace Zois.AvatarPoseLibrary.Tests
     using AvatarPoseLibrary = com.hhotatea.avatar_pose_library.component.AvatarPoseLibrary;
     public sealed class InspectorProbe : EditorWindow
     {
-        AvatarPoseLibraryEditor inspector;
+        internal AvatarPoseLibraryEditor inspector;
         Editor assetEditor;
         GUISkin captureSkin;
         void OnGUI()
@@ -39,7 +39,7 @@ namespace Zois.AvatarPoseLibrary.Tests
 
         const BindingFlags Instance=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance;
         const BindingFlags Static=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Static;
-        void Paint()
+        internal void Paint()
         {
             var host=typeof(EditorWindow).GetField("m_Parent",Instance).GetValue(this);
             host.GetType().GetMethod("RepaintImmediately",Instance).Invoke(host,null);

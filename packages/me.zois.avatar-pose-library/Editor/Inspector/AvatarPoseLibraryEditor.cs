@@ -145,7 +145,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 queued = false;
                 return;
             }
-            if (EditorApplication.timeSinceStartup < AutoCoalesceUntil) return;
+            if (PreviewService.Blocked || EditorApplication.timeSinceStartup < AutoCoalesceUntil) return;
             FlushPendingPreviews(progress: true);
         }
         void ResetView()
@@ -462,15 +462,15 @@ namespace com.hhotatea.avatar_pose_library.editor
                     visible++;
                     visiblePoses.Add(p);
                     bool known=images.TryGetValue(p.animationClip ? p.animationClip.GetInstanceID():0,out var frame);
-                    if(!known && avatar && PreviewService.TryBorrow(avatar.gameObject,lens,p.animationClip,out frame))
+                    if((!known || PreviewService.Stale(frame)) && avatar && PreviewService.TryBorrow(avatar.gameObject,lens,p.animationClip,out var borrowed))
                     {
-                        images[p.animationClip.GetInstanceID()]=frame;
+                        images[p.animationClip.GetInstanceID()]=frame=borrowed;
                         known=true;
                     }
                     string state=!p.animationClip?Strings.NoClip:missing.Contains(p)?Strings.Missing:
                         !known?Strings.Waiting:!frame.Image?(frame.Warning==null?Strings.Waiting:Strings.Failed):
-                        frame.Warning!=null?Strings.Warning:PreviewService.PossiblyStale?Strings.Stale:Strings.Ready;
-                    if((automatic || deferred.Contains(p.animationClip)) && avatar && !EditorUtility.IsPersistent(avatar) && p.animationClip && state==Strings.Waiting) todo.Add(p);
+                        PreviewService.Stale(frame)?Strings.Stale:frame.Warning!=null?Strings.Warning:Strings.Ready;
+                    if((automatic || deferred.Contains(p.animationClip)) && avatar && !EditorUtility.IsPersistent(avatar) && p.animationClip && (state==Strings.Waiting || (automatic && state==Strings.Stale))) todo.Add(p);
                     if(selected.Contains(p)) EditorGUI.DrawRect(rect,new Color(.17f,.53f,.87f,.38f));
                     else if(i%2==0) EditorGUI.DrawRect(rect,new Color(.5f,.5f,.5f,.09f));
                     float size=grid?82:46;

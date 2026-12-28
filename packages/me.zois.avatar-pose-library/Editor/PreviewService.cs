@@ -29,7 +29,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         // Maximum runtime memory allowed for keeping the prepared preview scene alive while an Inspector is idle.
         public const long IdleSceneBudget = 128L * 1024 * 1024;
         static readonly LinkedList<Hash128> recent = new();
-        static readonly Dictionary<Hash128, (Frame frame, LinkedListNode<Hash128> node, long bytes)> cache = new();
+        static readonly Dictionary<Hash128, (Frame frame, LinkedListNode<Hash128> node, long bytes, AnimationClip clip, Hash128 stamp)> cache = new();
         static readonly HashSet<Object> copies = new();
         static readonly Dictionary<Editor, GameObject> activeInspectors = new();
         static readonly List<Editor> deadInspectors = new();
@@ -69,9 +69,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             ? preparedSceneBytes + (cachedGenerator != null ? cachedGenerator.RenderTextureBytes : 0L)
             : 0L;
 
-        static int clipGlobalRevision;
         static readonly Dictionary<AnimationClip, int> clipCurveRevisions = new();
-        static readonly Dictionary<AnimationClip, (int dirty, int rev, int globalRev, Hash128 hash)> clipHashes = new();
+        static readonly Dictionary<AnimationClip, (int dirty, int rev, Hash128 hash)> clipHashes = new();
 
         static readonly Type AaoTagType =
             Type.GetType("Anatawa12.AvatarOptimizer.AvatarTagComponent, com.anatawa12.avatar-optimizer.runtime");
@@ -85,7 +84,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             int dirty = EditorUtility.GetDirtyCount(clip);
             clipCurveRevisions.TryGetValue(clip, out int rev);
             if (clipHashes.TryGetValue(clip, out var entry) &&
-                entry.dirty == dirty && entry.rev == rev && entry.globalRev == clipGlobalRevision)
+                entry.dirty == dirty && entry.rev == rev)
                 return entry.hash;
             if (clipHashes.Count >= 1024) clipHashes.Clear();
 
@@ -93,14 +92,13 @@ namespace com.hhotatea.avatar_pose_library.editor
             hash.Append(clip.GetInstanceID());
             hash.Append(dirty);
             hash.Append(rev);
-            hash.Append(clipGlobalRevision);
             string path = AssetDatabase.GetAssetPath(clip);
             if (!string.IsNullOrEmpty(path))
             {
                 var dep = AssetDatabase.GetAssetDependencyHash(path);
                 HashUtilities.AppendHash(ref dep, ref hash);
             }
-            clipHashes[clip] = (dirty, rev, clipGlobalRevision, hash);
+            clipHashes[clip] = (dirty, rev, hash);
             return hash;
         }
 
@@ -133,14 +131,10 @@ namespace com.hhotatea.avatar_pose_library.editor
                 clipCurveRevisions.TryGetValue(clip, out int rev);
                 clipCurveRevisions[clip] = rev + 1;
                 clipHashes.Remove(clip);
-            };
-            Undo.undoRedoPerformed += () =>
-            {
-                clipGlobalRevision++;
-                clipHashes.Clear();
                 Changed();
             };
-            EditorApplication.projectChanged += () => { clipHashes.Clear(); Changed(); };
+            Undo.undoRedoPerformed += NotifyAssetsChanged;
+            EditorApplication.projectChanged += NotifyAssetsChanged;
             ObjectChangeEvents.changesPublished += OnChanges;
             EditorApplication.update += Maintain;
         }
@@ -263,11 +257,15 @@ namespace com.hhotatea.avatar_pose_library.editor
         static double nextLightingCheck;
         static void Maintain()
         {
-            if (busy) return;
-            if (owner && cache.Count > 0 && EditorApplication.timeSinceStartup >= nextLightingCheck)
+            if (Blocked) return;
+            double now = EditorApplication.timeSinceStartup;
+            if (owner && cache.Count > 0)
             {
-                nextLightingCheck = EditorApplication.timeSinceStartup + .25;
-                if (SceneLighting() != lighting) Reset();
+                if (!Recheck(now) && now >= nextLightingCheck)
+                {
+                    nextLightingCheck = now + .5;
+                    SetStale(avatarChanged, SceneLighting() != lighting);
+                }
             }
             if (!owner && (cache.Count > 0 || template)) Reset();
             else if (scene.IsValid())
@@ -283,7 +281,6 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         internal static void NotifyAssetsChanged()
         {
-            clipGlobalRevision++;
             clipHashes.Clear();
             Changed();
         }
@@ -317,9 +314,48 @@ namespace com.hhotatea.avatar_pose_library.editor
             }
         }
 
-        static void Changed()
+        internal static bool Blocked => busy || EditorApplication.isCompiling ||
+            EditorApplication.isPlayingOrWillChangePlaymode || AnimationMode.InAnimationMode();
+
+        static double due = double.PositiveInfinity, deadline;
+        static bool avatarChanged;
+        static readonly HashSet<Texture2D> oldImages = new();
+        internal static bool Stale(Frame frame) => PossiblyStale || oldImages.Contains(frame.Image);
+
+        static void Changed() => Schedule(EditorApplication.timeSinceStartup);
+
+        internal static void Schedule(double now)
         {
-            if (!busy && cache.Count > 0) PossiblyStale = true;
+            if (busy || cache.Count == 0) return;
+            if (double.IsPositiveInfinity(due)) deadline = now + .8;
+            due = Math.Min(deadline, now + .25);
+        }
+
+        static void SetStale(bool avatar, bool lights, bool clipsChanged = false)
+        {
+            avatarChanged = avatar;
+
+            bool stale = avatar || lights;
+            if (PossiblyStale == stale && !clipsChanged) return;
+            PossiblyStale = stale;
+            PruneInspectors();
+            foreach (var pair in activeInspectors)
+                if (pair.Value == owner) pair.Key.Repaint();
+        }
+
+        internal static bool Recheck(double now)
+        {
+            if (now < due || !owner || Blocked) return false;
+            due = double.PositiveInfinity;
+            nextLightingCheck = now + .5;
+            bool changed = false;
+            foreach (var item in cache.Values)
+            {
+                bool stale = !item.clip || ClipHash(item.clip) != item.stamp;
+                changed |= stale ? oldImages.Add(item.frame.Image) : oldImages.Remove(item.frame.Image);
+            }
+            SetStale(Fingerprint(owner) != fingerprint, SceneLighting() != lighting, changed);
+            return true;
         }
 
         static readonly List<int> materialTexturePropertyIds = new();
@@ -529,6 +565,9 @@ namespace com.hhotatea.avatar_pose_library.editor
             clipHashes.Clear();
             Bytes = 0;
             recent.Clear();
+            oldImages.Clear();
+            avatarChanged = false;
+            due = double.PositiveInfinity;
             PossiblyStale = false;
         }
 
@@ -1127,8 +1166,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             frame = default;
             if (!clip || !owner || owner != avatar || !clipHashes.TryGetValue(clip, out var stamp) ||
-                stamp.dirty != EditorUtility.GetDirtyCount(clip) ||
-                stamp.globalRev != clipGlobalRevision) return false;
+                stamp.dirty != EditorUtility.GetDirtyCount(clip)) return false;
             clipCurveRevisions.TryGetValue(clip, out int rev);
             if (stamp.rev != rev) return false;
             var key = Hash128.Compute(clip.GetInstanceID() + lens + stamp.hash);
@@ -1146,7 +1184,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         public static Frame[] RenderFrames(VRCAvatarDescriptor avatar, CameraSettings camera,
             IReadOnlyList<AnimationClip> clips, Func<int, bool> cancel = null, bool refresh = false)
         {
-            if (busy || AnimationMode.InAnimationMode() || EditorApplication.isPlayingOrWillChangePlaymode)
+            if (Blocked)
                 throw new InvalidOperationException(AplText.Get("PreviewService3"));
             if (clips.Count > PageSize) throw new ArgumentException(AplText.Get("PreviewService4", PageSize));
             busy = true;
@@ -1220,13 +1258,14 @@ namespace com.hhotatea.avatar_pose_library.editor
                                 Object.DestroyImmediate(image);
                                 throw new InvalidOperationException(AplText.Get("PreviewService5"));
                             }
+                            oldImages.Remove(cache[tail.Value].frame.Image);
                             Bytes -= cache[tail.Value].bytes;
                             Object.DestroyImmediate(cache[tail.Value].frame.Image);
                             cache.Remove(tail.Value);
                             recent.Remove(tail);
                         }
                         output[i] = new Frame(image, warning);
-                        cache.Add(key, (output[i], recent.AddFirst(key), bytes));
+                        cache.Add(key, (output[i], recent.AddFirst(key), bytes, clip, ClipHash(clip)));
                         Bytes += bytes;
                         Shots++;
                         CaptureMs += timer.Elapsed.TotalMilliseconds;
@@ -1245,7 +1284,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                         output[i] = new Frame(null, error.Message);
                     }
                 }
-                PossiblyStale = false;
+                SetStale(false, false);
                 return output;
             }
             catch { cancelled = true; throw; }

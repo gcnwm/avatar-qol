@@ -96,6 +96,83 @@ namespace Zois.AvatarPoseLibrary.Tests
             owned.Clear();
         }
 
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator DelayedPreviewEvents()
+        {
+            var clip=Pose(50);
+            var other=Pose(20);
+            Child("Accessory").AddComponent<ModularAvatarParameters>();
+            var lib=root.AddComponent<AvatarPoseLibrary>();
+            lib.isInitialized=true;
+            lib.data=new AvatarPoseData { name="Test",categories={new PoseCategory {name="Group",poses={
+                new PoseEntry {animationClip=clip},new PoseEntry {animationClip=other}}}}};
+            var win=ScriptableObject.CreateInstance<InspectorProbe>();
+            win.position=new Rect(30,30,450,820);
+            win.ShowPopup();
+            var ui=win.inspector=(AvatarPoseLibraryEditor)Editor.CreateEditor(lib);
+            ui.automatic=false;
+            for(int i=0;i<6;i++) yield return null;
+            void Events(ref ObjectChangeEventStream stream)
+            {
+                for(int i=0;i<Math.Min(5,stream.length);i++)
+                    Log($"delayed event {stream.GetEventType(i)} count={stream.length}");
+            }
+            void Project()=>Log("delayed projectChanged");
+            ObjectChangeEvents.changesPublished+=Events;
+            EditorApplication.projectChanged+=Project;
+            try
+            {
+                var unrelated=Own(new GameObject("Other"));
+                for(int pass=0;pass<8;pass++)
+                {
+                    int shots=Service.Shots,bakes=Service.Bakes;
+                    Log($"delayed pass={pass}");
+                    switch(pass)
+                    {
+                        case 0: ui.automatic=true; break;
+                        case 1: Service.Clear(); ui.images.Clear(); break;
+                        case 2:
+                            Undo.RecordObject(unrelated.transform,"Move");
+                            unrelated.transform.localPosition=Vector3.right;
+                            Undo.FlushUndoRecordObjects();
+                            break;
+                        case 3:
+                            var path=AssetDatabase.GenerateUniqueAssetPath("Assets/Unrelated.txt");
+                            try { File.WriteAllText(path,"test"); AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport); }
+                            finally { AssetDatabase.DeleteAsset(path); }
+                            break;
+                        case 4:
+                            root.transform.localPosition+=Vector3.right;
+                            Service.Schedule(EditorApplication.timeSinceStartup);
+                            break;
+                        case 6:
+                            ui.automatic=false;
+                            root.transform.localPosition+=Vector3.up;
+                            Service.Schedule(EditorApplication.timeSinceStartup);
+                            break;
+                        case 7: ui.automatic=true; break;
+                        case 5:
+                            AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve("Face",typeof(SkinnedMeshRenderer),
+                                "blendShape.Smile"),AnimationCurve.Constant(0,1,70));
+                            break;
+                    }
+                    double until=EditorApplication.timeSinceStartup+1.6;
+                    do { win.Paint(); yield return null; } while(EditorApplication.timeSinceStartup<until);
+                    Log($"delayed pass={pass} stale={Service.PossiblyStale} bakes={Service.Bakes-bakes} shots={Service.Shots-shots}");
+                    Assert.AreEqual(pass==6,Service.PossiblyStale);
+                    Assert.AreEqual(pass<2 || pass==4 || pass==7 ? 2 : pass==5 ? 1 : 0,Service.Shots-shots);
+                    Assert.AreEqual(pass<2 || pass==4 || pass==7 ? 1 : 0,Service.Bakes-bakes);
+                    foreach(var c in new[]{clip,other}) Assert.AreEqual(pass==6,Service.Stale(ui.images[c.GetInstanceID()]));
+                }
+            }
+            finally
+            {
+                ObjectChangeEvents.changesPublished-=Events;
+                EditorApplication.projectChanged-=Project;
+                Object.DestroyImmediate(ui); win.Close();
+            }
+        }
+
         AnimationClip Pose(int i)
         {
             var clip = Own(new AnimationClip { name = "Expression" + i });
@@ -826,6 +903,20 @@ namespace Zois.AvatarPoseLibrary.Tests
             }
             Measure("cold",85);
             double warm = Measure("warm",0);
+            Service.NotifyAssetsChanged();
+            var timer=Watch.StartNew();
+            Assert.True(Service.Recheck(EditorApplication.timeSinceStartup+1));
+            Log($"settled recheck ms={timer.Elapsed.TotalMilliseconds:F3}");
+            Measure("unrelated import",0);
+            int checks=0;
+            for(int i=0;i<200;i++)
+            {
+                double now=i*.01;
+                Service.Schedule(now);
+                if(Service.Recheck(now)) checks++;
+            }
+            Assert.AreEqual(2,checks);
+            Assert.True(Service.Recheck(3));
             AnimationUtility.SetEditorCurve(clips[0],EditorCurveBinding.FloatCurve("",typeof(Animator),"Left Arm Down-Up"),AnimationCurve.Constant(0,1,.99f));
             Measure("edit",1);
             var library = root.AddComponent<AvatarPoseLibrary>();
