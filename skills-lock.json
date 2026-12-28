@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "ndmf-plugin-builder": {
+      "commit": "4a15b288a26c4291de8fe2b9bbfdfabbedd4471c",
+      "computedHash": "002635afe66844fe363b8d3fc945256a30f6490c2c0ce52ba7e2d96e875dc28b",
+      "skillPath": "skills/ndmf-plugin-builder/SKILL.md",
+      "source": "kurotu/agent-skills-ndmf-plugin",
+      "sourceType": "github"
+    },
+    "vrc-get": {
+      "commit": "f166044fe67ed39910a6906c4556ed1aef66a2b5",
+      "computedHash": "717530e78b7d2de7b48ebffa7125bc9b087771993fa85930f6b1146e410f7342",
+      "skillPath": ".claude/skills/vrc-get/SKILL.md",
+      "source": "kurotu/VRCQuestTools",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

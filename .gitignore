@@ -1,1 +1,3 @@
 /dist/
+# Junctions to .agents/skills, recreated by: bunx skills install
+/.claude/skills/
