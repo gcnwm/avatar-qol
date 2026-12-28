@@ -262,7 +262,7 @@ namespace com.hhotatea.avatar_pose_library.editor
 
         private static CacheModel GetRawAssetCache(AvatarPoseData data, MotionBuilder.ClipAnalysisCache clipCache)
         {
-            var cache = new CacheSave(data.ToHash());
+            var cache = new CacheSave(data.ToHash(), CacheSave.ContentKey(data));
             var raw = cache.LoadRawAsset();
             if (raw)
             {
