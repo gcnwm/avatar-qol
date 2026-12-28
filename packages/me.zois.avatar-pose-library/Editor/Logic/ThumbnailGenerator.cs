@@ -238,8 +238,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             camera.backgroundColor = Color.clear;
             camera.cullingMask = 1 << DynamicVariables.Settings.thumbnailLayer;
             camera.orthographic = false;
-            camera.allowHDR = false;
-            camera.allowMSAA = false;
+            camera.allowHDR = true;
+            camera.allowMSAA = true;
             camera.useOcclusionCulling = false;
             camera.allowDynamicResolution = false;
 
@@ -781,7 +781,15 @@ namespace com.hhotatea.avatar_pose_library.logic
                                     if (!analysis.HasObjectCurves) cachedObjs = Array.Empty<EditorCurveBinding>();
                                 }
                             }
-                            RenderPoseInBatch(clip, cameraSettings, new Rect(col * texSize, row * texSize, texSize, texSize), atlasRT, cachedFloats, cachedObjs);
+                            if (QualitySettings.antiAliasing > 1)
+                            {
+                                // Resolve the camera's MSAA before packing so edge samples never span tiles.
+                                RenderPoseInBatch(clip, cameraSettings, new Rect(0, 0, texSize, texSize), renderTexture, cachedFloats, cachedObjs);
+                                Graphics.CopyTexture(renderTexture, 0, 0, 0, 0, texSize, texSize,
+                                    atlasRT, 0, 0, col * texSize, row * texSize);
+                            }
+                            else
+                                RenderPoseInBatch(clip, cameraSettings, new Rect(col * texSize, row * texSize, texSize, texSize), atlasRT, cachedFloats, cachedObjs);
                             slotIndices[filled++] = idx;
                         }
                         catch (Exception ex)

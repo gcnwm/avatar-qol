@@ -490,6 +490,38 @@ namespace Zois.AvatarPoseLibrary.Tests
         }
 
         [Test]
+        public void QualityChangeRefreshesPreviewAndKeepsAtlasTilesSeparate()
+        {
+            int original = QualitySettings.antiAliasing;
+            var copy = Object.Instantiate(root);
+            try
+            {
+                var clips = new[] { Pose(0), Pose(100), Pose(30), Pose(75) };
+                QualitySettings.antiAliasing = 0;
+                var aliased = Pixels(Service.Render(avatar,lens,clips)[0]);
+                int shots = Service.Shots;
+                QualitySettings.antiAliasing = 4;
+                var images = Service.Render(avatar,lens,clips);
+                Assert.AreEqual(shots + clips.Length, Service.Shots);
+                Assert.IsFalse(aliased.SequenceEqual(Pixels(images[0])));
+                var icons = new Texture2D[clips.Length];
+                using var generator = new ThumbnailGenerator(copy,256);
+                generator.CaptureBatchReadable(clips,lens,(i,t)=>icons[i]=Own(t),(i,e)=>throw e);
+                for (int i=0; i<clips.Length; i++)
+                {
+                    var expected = Single(clips[i]);
+                    Assert.IsTrue(expected.SequenceEqual(Pixels(images[i])), "Preview " + i);
+                    Assert.IsTrue(expected.SequenceEqual(icons[i].GetPixels32()), "Tile " + i);
+                }
+            }
+            finally
+            {
+                QualitySettings.antiAliasing = original;
+                Object.DestroyImmediate(copy);
+            }
+        }
+
+        [Test]
         public void LitPreviewTracksSceneLight()
         {
             var light = Own(new GameObject("Sun")).AddComponent<Light>();

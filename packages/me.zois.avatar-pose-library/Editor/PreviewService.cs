@@ -218,6 +218,7 @@ namespace com.hhotatea.avatar_pose_library.editor
         static Hash128 SceneLighting(Scene destination = default)
         {
             var hash = new Hash128();
+            hash.Append(QualitySettings.antiAliasing);
             hash.Append((int)RenderSettings.ambientMode);
             hash.Append(RenderSettings.ambientIntensity);
             hash.Append(RenderSettings.reflectionIntensity);

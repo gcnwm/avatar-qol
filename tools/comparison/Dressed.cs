@@ -362,7 +362,9 @@ public static class Dressed
 
     public static void Run()
     {
-        QualitySettings.antiAliasing = 0;
+        QualitySettings.antiAliasing = 4;
+        if (QualitySettings.antiAliasing != 4) throw new InvalidOperationException("Expected VRC High 4x MSAA");
+        Debug.Log("DRESSED MSAA=4");
         Comparison.ReferenceSettings();
         root = EditorSceneManager.OpenScene(Dir + "/Dressed.unity").GetRootGameObjects().Single();
         root.SetActive(false);
