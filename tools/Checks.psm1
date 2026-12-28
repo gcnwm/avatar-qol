@@ -35,8 +35,16 @@ function Get-ReferenceZip {
 function Invoke-Vpm($dir, [string[]]$arguments) {
     $log = "$dir/vpm.log"
     "vrc-get $arguments" | Add-Content $log
-    vrc-get @arguments *>> $log
-    if ($LASTEXITCODE) { throw "vrc-get failed, see $log" }
+    $PSNativeCommandUseErrorActionPreference = $false
+    $messages = @(vrc-get @arguments 2>&1)
+    $code = $LASTEXITCODE
+    $messages | Add-Content $log
+    if ($code -eq 1 -and $arguments[0] -eq 'upgrade' -and
+        ($messages -join [Environment]::NewLine).Trim() -ceq 'nothing to do') {
+        Write-Host "No upgrade available for $($arguments[-1])"
+        return
+    }
+    if ($code) { throw "vrc-get exited with $code, see $log" }
 }
 
 function Install-Dependency($dir, $key) {
@@ -280,7 +288,10 @@ function Invoke-Upstream($root) {
         "All: $_" | Set-Content "$root/isolation.log"
         foreach ($key in $versions.Keys) {
             try {
-                Invoke-Matrix "$root/$key" $base @($key)
+                # Keep the SDK's longest asset path below Unity's Windows path limit.
+                $slot = [array]::IndexOf(@($versions.Keys), $key)
+                "Case $slot = $key" | Add-Content "$root/isolation.log"
+                Invoke-Matrix "$root/$slot" $base @($key)
                 "$key passed" | Add-Content "$root/isolation.log"
             } catch { "$key failed: $_" | Add-Content "$root/isolation.log" }
         }
@@ -394,7 +405,7 @@ function Initialize-Daily($work) {
 function Invoke-AplCheck($mode, $unityPath, $root, $sizes, $package, $timeoutSeconds) {
     $root = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($root))
     if (Test-Path "$root/ProjectSettings/ProjectVersion.txt") { throw 'Choose a workspace outside Unity projects' }
-    $id = [guid]::NewGuid().ToString('N')
+    $id = [guid]::NewGuid().ToString('N').Remove(16)
     $daily = $mode -eq 'Daily'
     $work = Join-Path $root $(if ($daily) { 'Daily' } else { "tmp-$id" })
     $output = Join-Path $root "results/$(Get-Date -Format yyyyMMdd-HHmmss)-$mode-$($id.Remove(6))"
