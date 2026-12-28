@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using com.hhotatea.avatar_pose_library.editor;
+using com.hhotatea.avatar_pose_library.model;
 using nadena.dev.ndmf;
 using UnityEditor;
 using UnityEditor.Animations;
