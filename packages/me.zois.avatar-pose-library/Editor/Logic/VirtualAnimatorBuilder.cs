@@ -1450,6 +1450,17 @@ namespace com.hhotatea.avatar_pose_library.logic
                             var actionOn = beforeState.AddBehaviour<VRCPlayableLayerControl>();
                             actionOn.layer = VRC_PlayableLayerControl.BlendableLayer.Action;
                             actionOn.goalWeight = 1f;
+
+                            if (holdFxLayer)
+                            {
+                                // Default cleared this, and the pose sets it too late for Before.
+                                beforeState.AddParameterDriver().parameters.Add(new VRC_AvatarParameterDriver.Parameter
+                                {
+                                    type = VRC_AvatarParameterDriver.ChangeType.Set,
+                                    name = faceParam,
+                                    value = pose.tracking.fx ? 1f : 0f,
+                                });
+                            }
                         }
                         else
                         {

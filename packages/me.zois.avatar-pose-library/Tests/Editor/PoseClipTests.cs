@@ -141,6 +141,32 @@ namespace Zois.AvatarPoseLibrary.Tests
             Assert.AreEqual(original, skin.sharedMaterial);
         }
 
+        [Test]
+        public void BeforeAndAfterClipsPlayOnEveryUse()
+        {
+            pose.beforeAnimationClip = Clip("Before", "Extra", 80f, false);
+            pose.animationClip = Clip("Main", "Smile", 50f, false);
+            pose.afterAnimationClip = Clip("After", "Smile", 90f, false);
+            string parameter = AvatarPoseData.Combine(new[] { data }).Single().categories[0].poses[0].Parameter;
+
+            var avatar = Build();
+            var skin = avatar.transform.Find("Face").GetComponent<SkinnedMeshRenderer>();
+            var player = new FxPlayer(avatar);
+            player.Run(10);
+            for (int use = 1; use <= 2; use++)
+            {
+                float before = 0f, after = 0f;
+                player.Set(parameter, 1);
+                player.Run(180, () => before = Mathf.Max(before, skin.GetBlendShapeWeight(1)));
+                player.Set(parameter, 0);
+                player.Run(300, () => after = Mathf.Max(after, skin.GetBlendShapeWeight(0)));
+                Assert.AreEqual(80f, before, 1e-2f, $"Before, use {use}");
+                Assert.AreEqual(90f, after, 1e-2f, $"After, use {use}");
+                Assert.AreEqual(10f, skin.GetBlendShapeWeight(0), 1e-2f, $"Smile, use {use}");
+                Assert.AreEqual(10f, skin.GetBlendShapeWeight(1), 1e-2f, $"Extra, use {use}");
+            }
+        }
+
         static Object Swap(AnimationClip clip) =>
             AnimationUtility.GetObjectReferenceCurve(clip, Slot)?.FirstOrDefault().value;
 
