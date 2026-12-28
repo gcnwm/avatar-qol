@@ -37,4 +37,4 @@ Tests need Windows, PowerShell 7, Unity 2022.3.22f1 and vrc-get:
 
 ## License
 
-MIT. APL Next is a fork of [AvatarPoseLibrary](https://github.com/HhotateA/AvatarPoseLibrary) by HhotateA. See [LICENSE](LICENSE).
+MIT. APL Next is a fork of [AvatarPoseLibrary](https://github.com/HhotateA/AvatarPoseLibrary) by HhotateA. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

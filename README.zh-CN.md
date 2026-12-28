@@ -37,4 +37,4 @@ https://vpm.zois.me/index.json
 
 ## 许可
 
-MIT。APL Next 是 HhotateA 的 [AvatarPoseLibrary](https://github.com/HhotateA/AvatarPoseLibrary) 的分支版本，见 [LICENSE](LICENSE)。
+MIT。APL Next 是 HhotateA 的 [AvatarPoseLibrary](https://github.com/HhotateA/AvatarPoseLibrary) 的分支版本，见 [LICENSE](LICENSE) 和[第三方声明](THIRD_PARTY_NOTICES.md)。
