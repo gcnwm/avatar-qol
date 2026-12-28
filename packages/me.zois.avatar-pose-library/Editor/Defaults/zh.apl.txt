@@ -193,7 +193,6 @@ DynamicVariables2=设置资产 {0} 缺少配置或引用。请重新安装 APL N
 Language=界面语言
 Follow=跟随 Unity
 MenuLanguage=菜单语言
-Default=原版英文菜单
 Check=检查
 Fine=未发现问题
 Fatal=构建错误

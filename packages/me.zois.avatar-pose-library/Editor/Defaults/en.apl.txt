@@ -193,7 +193,6 @@ DynamicVariables2=Settings asset {0} is missing configuration or references. Ple
 Language=Interface language
 Follow=Follow Unity
 MenuLanguage=Menu language
-Default=Original English
 Check=Check
 Fine=No issues found
 Fatal=Build error

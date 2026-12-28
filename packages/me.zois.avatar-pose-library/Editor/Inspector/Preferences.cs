@@ -19,9 +19,15 @@ namespace com.hhotatea.avatar_pose_library.editor
         static string PickLanguage(string current,bool menu)
         {
             var codes=Codes;
-            var names=new[]{Get(menu?"Default":"Follow")}.Concat(codes.Select(c=>In(c,"Native"))).ToArray();
+            var names=codes.Select(c=>In(c,"Native"));
+            if(menu)
+            {
+                int old=Array.IndexOf(codes,current==""?"en":current);
+                int choice=EditorGUILayout.Popup(Get("MenuLanguage"),old,names.ToArray());
+                return choice==old?current:codes[choice];
+            }
             int index=Array.IndexOf(codes,current)+1;
-            int next=EditorGUILayout.Popup(Get(menu?"MenuLanguage":"Language"),index,names);
+            int next=EditorGUILayout.Popup(Get("Language"),index,names.Prepend(Get("Follow")).ToArray());
             return next==index?current:next==0?"":codes[next-1];
         }
 

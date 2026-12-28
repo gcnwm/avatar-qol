@@ -228,7 +228,7 @@ function Test-DressedDelta($dir, $ref, $case) {
     $names = [Text.Encoding]::UTF8.GetBytes(($labels -join [char]10))
     $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($names))
     return $j -eq $actual.Count -and $markers -eq $(if ($case -eq 'aao') { 0 } elseif ($case -in 'icons','yaw') { 49 } else { 33 }) -and
-        $labels.Count -eq 26 -and $digest -eq 'C4BD602984DC2861B8F61851BBDB30E6B62ED389EAE009DC7B684D0E4A878ACF'
+        $labels.Count -eq 26 -and $digest -eq 'DE445A59E6D35E7498F9B2BF90917320672AE4B98FA1C86188C200F482D084E8'
 }
 
 function Compare-Dressed($dir, $ref) {

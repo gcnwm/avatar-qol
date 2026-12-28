@@ -59,7 +59,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 poseLibrary.enableTrackingParam)
             {
                 var settingsMenu = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
-                string settingsName = AplText.Menu(lang, "Menusetting", menuDefs.setting.title);
+                string settingsName = AplText.Menu(lang, "Menusetting");
                 settingsMenu.name = settingsName;
                 rootMenu.controls.Add(new VRCExpressionsMenu.Control
                 {
@@ -76,12 +76,12 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 AddToggleControl(
                     rootMenu,
-                    AplText.Menu(lang, "Menureset", menuDefs.reset.title),
+                    AplText.Menu(lang, "Menureset"),
                     menuDefs.reset.thumbnail,
                     $"{ConstVariables.ResetParamPrefix}_{poseLibrary.Guid}");
             }
 
-            string defaultPoseTitle = AplText.Menu(lang, "MenuPose", menuDefs.pose.title);
+            string defaultPoseTitle = AplText.Menu(lang, "MenuPose");
             foreach (var category in poseLibrary.categories)
             {
                 var folderMenu = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
@@ -124,32 +124,32 @@ namespace com.hhotatea.avatar_pose_library.logic
             string lang = poseLibrary.menuLanguage;
             string guid = poseLibrary.Guid;
 
-            AddToggleControl(menu, AplText.Menu(lang, "Menureset", menuDefs.reset.title), menuDefs.reset.thumbnail, $"{ConstVariables.ResetParamPrefix}_{guid}");
+            AddToggleControl(menu, AplText.Menu(lang, "Menureset"), menuDefs.reset.thumbnail, $"{ConstVariables.ResetParamPrefix}_{guid}");
 
             if (poseLibrary.enableHeightParam)
             {
-                AddRadialControl(menu, AplText.Menu(lang, "Menuheight", menuDefs.height.title), menuDefs.height.thumbnail, $"{ConstVariables.HeightParamPrefix}_{guid}", $"{ConstVariables.HeightUpdateParamPrefix}_{guid}");
+                AddRadialControl(menu, AplText.Menu(lang, "Menuheight"), menuDefs.height.thumbnail, $"{ConstVariables.HeightParamPrefix}_{guid}", $"{ConstVariables.HeightUpdateParamPrefix}_{guid}");
             }
             if (poseLibrary.enablePoseSpace)
             {
-                AddToggleControl(menu, AplText.Menu(lang, "MenuposeSpace", menuDefs.poseSpace.title), menuDefs.poseSpace.thumbnail, $"{ConstVariables.PoseSpaceParamPrefix}_{guid}");
+                AddToggleControl(menu, AplText.Menu(lang, "MenuposeSpace"), menuDefs.poseSpace.thumbnail, $"{ConstVariables.PoseSpaceParamPrefix}_{guid}");
             }
             if (poseLibrary.enableSpeedParam)
             {
-                AddRadialControl(menu, AplText.Menu(lang, "Menuspeed", menuDefs.speed.title), menuDefs.speed.thumbnail, $"{ConstVariables.SpeedParamPrefix}_{guid}");
+                AddRadialControl(menu, AplText.Menu(lang, "Menuspeed"), menuDefs.speed.thumbnail, $"{ConstVariables.SpeedParamPrefix}_{guid}");
             }
             if (poseLibrary.enableMirrorParam)
             {
-                AddToggleControl(menu, AplText.Menu(lang, "Menumirror", menuDefs.mirror.title), menuDefs.mirror.thumbnail, $"{ConstVariables.MirrorParamPrefix}_{guid}");
+                AddToggleControl(menu, AplText.Menu(lang, "Menumirror"), menuDefs.mirror.thumbnail, $"{ConstVariables.MirrorParamPrefix}_{guid}");
             }
             if (poseLibrary.EnableAudioMode)
             {
-                AddRadialControl(menu, AplText.Menu(lang, "Menuvolume", menuDefs.volume.title), menuDefs.volume.thumbnail, $"{ConstVariables.AudioParamPrefix}_{guid}");
+                AddRadialControl(menu, AplText.Menu(lang, "Menuvolume"), menuDefs.volume.thumbnail, $"{ConstVariables.AudioParamPrefix}_{guid}");
             }
             if (poseLibrary.enableTrackingParam)
             {
                 var trackingMenu = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
-                string trackingName = AplText.Menu(lang, "Menutracking", menuDefs.tracking.title);
+                string trackingName = AplText.Menu(lang, "Menutracking");
                 trackingMenu.name = trackingName;
                 menu.controls.Add(new VRCExpressionsMenu.Control
                 {
@@ -163,15 +163,15 @@ namespace com.hhotatea.avatar_pose_library.logic
 
                 if (poseLibrary.enableFxAnimator)
                 {
-                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menuface", menuDefs.face.title), menuDefs.face.thumbnail, $"{ConstVariables.FaceParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menuface"), menuDefs.face.thumbnail, $"{ConstVariables.FaceParamPrefix}_{guid}");
                 }
                 if (poseLibrary.enableLocomotionAnimator)
                 {
-                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menuhead", menuDefs.head.title), menuDefs.head.thumbnail, $"{ConstVariables.HeadParamPrefix}_{guid}");
-                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menuarm", menuDefs.arm.title), menuDefs.arm.thumbnail, $"{ConstVariables.ArmParamPrefix}_{guid}");
-                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menufinger", menuDefs.finger.title), menuDefs.finger.thumbnail, $"{ConstVariables.FingerParamPrefix}_{guid}");
-                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menufoot", menuDefs.foot.title), menuDefs.foot.thumbnail, $"{ConstVariables.FootParamPrefix}_{guid}");
-                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menulocomotion", menuDefs.locomotion.title), menuDefs.locomotion.thumbnail, $"{ConstVariables.BaseParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menuhead"), menuDefs.head.thumbnail, $"{ConstVariables.HeadParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menuarm"), menuDefs.arm.thumbnail, $"{ConstVariables.ArmParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menufinger"), menuDefs.finger.thumbnail, $"{ConstVariables.FingerParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menufoot"), menuDefs.foot.thumbnail, $"{ConstVariables.FootParamPrefix}_{guid}");
+                    AddToggleControl(trackingMenu, AplText.Menu(lang, "Menulocomotion"), menuDefs.locomotion.thumbnail, $"{ConstVariables.BaseParamPrefix}_{guid}");
                 }
             }
         }
@@ -225,7 +225,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 poseLibrary.enableTrackingParam)
             {
                 // 設定メニュー
-                var settings = new GameObject(AplText.Menu(poseLibrary.menuLanguage,"Menusetting",DynamicVariables.Settings.Menu.setting.title));
+                var settings = new GameObject(AplText.Menu(poseLibrary.menuLanguage,"Menusetting"));
                 settings.transform.SetParent(result.transform);
                 if (poseLibrary.settings != null)
                 {
@@ -246,7 +246,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 // リセットだけは作る
                 CreateToggleMenu(
                     result.transform,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menureset",DynamicVariables.Settings.Menu.reset.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menureset"),
                     DynamicVariables.Settings.Menu.reset.thumbnail,
                     $"{ConstVariables.ResetParamPrefix}_{poseLibrary.Guid}"
                 );
@@ -272,7 +272,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 // 各ポーズステート
                 foreach (var pose in category.poses)
                 {
-                    var item = new GameObject(pose.GetDisplayName(AplText.Menu(poseLibrary.menuLanguage,"MenuPose",DynamicVariables.Settings.Menu.pose.title)));
+                    var item = new GameObject(pose.GetDisplayName(AplText.Menu(poseLibrary.menuLanguage,"MenuPose")));
                     item.transform.SetParent(folder.transform);
                     if (pose.target != null)
                     {
@@ -304,7 +304,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             // リセットメニュー
             CreateToggleMenu(
                 parent,
-                AplText.Menu(poseLibrary.menuLanguage,"Menureset",DynamicVariables.Settings.Menu.reset.title),
+                AplText.Menu(poseLibrary.menuLanguage,"Menureset"),
                 DynamicVariables.Settings.Menu.reset.thumbnail,
                 $"{ConstVariables.ResetParamPrefix}_{poseLibrary.Guid}"
             );
@@ -314,7 +314,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 CreateRadialMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menuheight",DynamicVariables.Settings.Menu.height.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menuheight"),
                     DynamicVariables.Settings.Menu.height.thumbnail,
                     $"{ConstVariables.HeightParamPrefix}_{poseLibrary.Guid}",
                     $"{ConstVariables.HeightUpdateParamPrefix}_{poseLibrary.Guid}"
@@ -325,7 +325,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 CreateToggleMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"MenuposeSpace",DynamicVariables.Settings.Menu.poseSpace.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"MenuposeSpace"),
                     DynamicVariables.Settings.Menu.poseSpace.thumbnail,
                     $"{ConstVariables.PoseSpaceParamPrefix}_{poseLibrary.Guid}"
                 );
@@ -335,7 +335,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 CreateRadialMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menuspeed",DynamicVariables.Settings.Menu.speed.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menuspeed"),
                     DynamicVariables.Settings.Menu.speed.thumbnail,
                     $"{ConstVariables.SpeedParamPrefix}_{poseLibrary.Guid}"
                 );
@@ -345,7 +345,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 CreateToggleMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menumirror",DynamicVariables.Settings.Menu.mirror.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menumirror"),
                     DynamicVariables.Settings.Menu.mirror.thumbnail,
                     $"{ConstVariables.MirrorParamPrefix}_{poseLibrary.Guid}"
                 );
@@ -355,7 +355,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 CreateRadialMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menuvolume",DynamicVariables.Settings.Menu.volume.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menuvolume"),
                     DynamicVariables.Settings.Menu.volume.thumbnail,
                     $"{ConstVariables.AudioParamPrefix}_{poseLibrary.Guid}"
                 );
@@ -363,7 +363,7 @@ namespace com.hhotatea.avatar_pose_library.logic
 
             if (poseLibrary.enableTrackingParam)
             {
-                var tracking = new GameObject(AplText.Menu(poseLibrary.menuLanguage,"Menutracking",DynamicVariables.Settings.Menu.tracking.title));
+                var tracking = new GameObject(AplText.Menu(poseLibrary.menuLanguage,"Menutracking"));
                 tracking.transform.SetParent(parent.transform);
                 var mTracking = tracking.AddComponent<ModularAvatarMenuItem>();
                 mTracking.MenuSource = SubmenuSource.Children;
@@ -381,7 +381,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 CreateToggleMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menuface",DynamicVariables.Settings.Menu.face.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menuface"),
                     DynamicVariables.Settings.Menu.face.thumbnail,
                     $"{ConstVariables.FaceParamPrefix}_{poseLibrary.Guid}"
                 );
@@ -391,35 +391,35 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 CreateToggleMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menuhead",DynamicVariables.Settings.Menu.head.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menuhead"),
                     DynamicVariables.Settings.Menu.head.thumbnail,
                     $"{ConstVariables.HeadParamPrefix}_{poseLibrary.Guid}"
                 );
 
                 CreateToggleMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menuarm",DynamicVariables.Settings.Menu.arm.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menuarm"),
                     DynamicVariables.Settings.Menu.arm.thumbnail,
                     $"{ConstVariables.ArmParamPrefix}_{poseLibrary.Guid}"
                 );
 
                 CreateToggleMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menufinger",DynamicVariables.Settings.Menu.finger.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menufinger"),
                     DynamicVariables.Settings.Menu.finger.thumbnail,
                     $"{ConstVariables.FingerParamPrefix}_{poseLibrary.Guid}"
                 );
 
                 CreateToggleMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menufoot",DynamicVariables.Settings.Menu.foot.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menufoot"),
                     DynamicVariables.Settings.Menu.foot.thumbnail,
                     $"{ConstVariables.FootParamPrefix}_{poseLibrary.Guid}"
                 );
 
                 CreateToggleMenu(
                     parent,
-                    AplText.Menu(poseLibrary.menuLanguage,"Menulocomotion",DynamicVariables.Settings.Menu.locomotion.title),
+                    AplText.Menu(poseLibrary.menuLanguage,"Menulocomotion"),
                     DynamicVariables.Settings.Menu.locomotion.thumbnail,
                     $"{ConstVariables.BaseParamPrefix}_{poseLibrary.Guid}"
                 );

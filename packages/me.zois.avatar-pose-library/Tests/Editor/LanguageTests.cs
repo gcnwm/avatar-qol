@@ -122,7 +122,7 @@ namespace Zois.AvatarPoseLibrary.Tests
                 AplText.Choice=c;
                 Assert.AreEqual(json,EditorJsonUtility.ToJson(lib));
                 Assert.AreEqual(dirty,root.scene.isDirty);
-                Assert.AreEqual("x",AplText.Menu(lib.data.menuLanguage,"Menureset","x"));
+                Assert.AreEqual(AplText.Raw("en","Menureset"),AplText.Menu(lib.data.menuLanguage,"Menureset"));
             }
             lib.data.menuLanguage="ja";
             Assert.AreEqual(hash,lib.data.ToHash());

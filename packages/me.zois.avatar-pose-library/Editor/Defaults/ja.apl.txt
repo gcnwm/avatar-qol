@@ -193,7 +193,6 @@ DynamicVariables2=設定アセット {0} に構成または参照が不足して
 Language=表示言語
 Follow=Unityに従う
 MenuLanguage=メニュー言語
-Default=従来の英語メニュー
 Check=チェック
 Fine=問題は見つかりませんでした
 Fatal=ビルドエラー

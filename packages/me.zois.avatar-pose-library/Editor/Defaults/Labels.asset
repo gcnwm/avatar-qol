@@ -15,7 +15,7 @@ MonoBehaviour:
     title: Pose group
     thumbnail: {fileID: 2800000, guid: a567e1f01bdd4db6a814a6f9aed5e0b9, type: 3}
   pose:
-    title: Choose pose
+    title: Select pose
     thumbnail: {fileID: 2800000, guid: 727d1ae75da74e22bcc6109843ab9ebb, type: 3}
   tracking:
     title: Body controls
@@ -27,35 +27,35 @@ MonoBehaviour:
     title: Pose options
     thumbnail: {fileID: 2800000, guid: e63b75f1ed0748868c90dd81a440ca3c, type: 3}
   height:
-    title: Vertical offset
+    title: Height adjustment
     thumbnail: {fileID: 2800000, guid: 7faeb21c9555482ea07c39263c7aaa11, type: 3}
   head:
-    title: Head control
+    title: Head
     thumbnail: {fileID: 2800000, guid: a3613aa2f5e44e13b4bfcd1e7cff92fd, type: 3}
   arm:
-    title: Arm control
+    title: Arms
     thumbnail: {fileID: 2800000, guid: 3fb9671558e648899038f770904bc82f, type: 3}
   foot:
-    title: Leg control
+    title: Feet and hips
     thumbnail: {fileID: 2800000, guid: 894c90b5e98b4bfc997eca342701d7ee, type: 3}
   finger:
-    title: Hand control
+    title: Fingers and gestures
     thumbnail: {fileID: 2800000, guid: d671f02fd5964c34a3fdd1a56fd14cf4, type: 3}
   face:
-    title: Facial motion
+    title: Pose FX layer
     thumbnail: {fileID: 2800000, guid: a91dea58139f4b4fb5076a12a85cea49, type: 3}
   speed:
-    title: Playback rate
+    title: Playback speed
     thumbnail: {fileID: 2800000, guid: 7226353ce0ff43d9aef176bcb81f02b1, type: 3}
   locomotion:
-    title: Body motion
+    title: Lock Locomotion
     thumbnail: {fileID: 2800000, guid: 85363e9692754647aa1273768b4a03b2, type: 3}
   mirror:
-    title: Flip pose
+    title: Mirror pose
     thumbnail: {fileID: 2800000, guid: c24de73e77be46f9b4f3eec90f255b7d, type: 3}
   poseSpace:
     title: Pose origin
     thumbnail: {fileID: 2800000, guid: d5ff7e53ec164a19a294f76836bef602, type: 3}
   volume:
-    title: Sound level
+    title: Volume
     thumbnail: {fileID: 2800000, guid: e63b75f1ed0748868c90dd81a440ca3c, type: 3}

@@ -56,6 +56,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             string value=In(Language,key);
             return args.Length==0?value:string.Format(value,args);
         }
-        public static string Menu(string code,string key,string original)=>string.IsNullOrEmpty(code)?original:In(code,key);
+        // Components saved without a menu language use English.
+        public static string Menu(string code,string key)=>In(string.IsNullOrEmpty(code)?"en":code,key);
     }
 }
