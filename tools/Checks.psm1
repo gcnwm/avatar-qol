@@ -216,7 +216,7 @@ function Test-DressedDelta($dir, $ref, $case) {
         $j++
         # Unity expands the official SetCurve duration marker to XYZ. APL Next
         # writes X only. Require both extra tracks to duplicate X exactly.
-        if ($case -ne 'aao' -and $line -cmatch '^(\s+curve FakeAnimationKey \| Transform m_LocalPosition\.)x( 0=0;[\d.]+=0)$') {
+        if ($case -ne 'aao' -and $line -cmatch '^(\s+curve FakeAnimationKey \| Transform m_LocalPosition\.)x( ClampForever/ClampForever 0=0/[^;]+;[\d.]+=0/[^;]+)$') {
             foreach ($axis in 'y','z') {
                 $i++
                 if ($original[$i] -cne ($Matches[1] + $axis + $Matches[2])) { return $false }
@@ -227,7 +227,7 @@ function Test-DressedDelta($dir, $ref, $case) {
     }
     $names = [Text.Encoding]::UTF8.GetBytes(($labels -join [char]10))
     $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($names))
-    return $j -eq $actual.Count -and $markers -eq $(if ($case -eq 'aao') { 0 } else { 33 }) -and
+    return $j -eq $actual.Count -and $markers -eq $(if ($case -eq 'aao') { 0 } elseif ($case -eq 'icons') { 49 } else { 33 }) -and
         $labels.Count -eq 26 -and $digest -eq 'C4BD602984DC2861B8F61851BBDB30E6B62ED389EAE009DC7B684D0E4A878ACF'
 }
 
@@ -239,7 +239,7 @@ function Compare-Dressed($dir, $ref) {
         "$icon identical 64x64 PNG $hash" | Add-Content "$dir/dressed-comparison.log"
     }
     $failed = @()
-    foreach ($case in 'match','on','off','cache-first','cache-second','rename','aao') {
+    foreach ($case in 'match','on','off','cache-first','cache-second','rename','aao','icons') {
         $hashes = foreach ($project in $dir,$ref) {
             $path = "$project/dressed-$case.txt"
             # MA appends a new random UUID to relocated bones on each build.

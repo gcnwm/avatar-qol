@@ -137,6 +137,22 @@ public static partial class Comparison
         }
     }
 
+    internal static string Settings(AnimationClip clip)
+    {
+        var s = AnimationUtility.GetAnimationClipSettings(clip);
+        return $"{clip.wrapMode} {clip.frameRate:R} {s.additiveReferencePoseClip?.name} " +
+            $"{s.additiveReferencePoseTime:R} {s.startTime:R} {s.stopTime:R} {s.orientationOffsetY:R} {s.level:R} {s.cycleOffset:R} " +
+            $"{s.hasAdditiveReferencePose} {s.loopTime} {s.loopBlend} {s.loopBlendOrientation} {s.loopBlendPositionY} " +
+            $"{s.loopBlendPositionXZ} {s.keepOriginalOrientation} {s.keepOriginalPositionY} {s.keepOriginalPositionXZ} {s.heightFromFeet} {s.mirror}";
+    }
+
+    internal static string Keys(AnimationCurve curve)
+    {
+        return $"{curve.preWrapMode}/{curve.postWrapMode} " + string.Join(";",curve.keys.Select((k,i) =>
+            $"{k.time:R}={k.value:R}/{k.inTangent:R}/{k.outTangent:R}/{k.inWeight:R}/{k.outWeight:R}/{k.weightedMode}/" +
+            $"{AnimationUtility.GetKeyLeftTangentMode(curve,i)}/{AnimationUtility.GetKeyRightTangentMode(curve,i)}/{AnimationUtility.GetKeyBroken(curve,i)}"));
+    }
+
     static void MotionData(Motion motion)
     {
         if (motion is BlendTree tree)
@@ -149,12 +165,12 @@ public static partial class Comparison
             }
         }
         if (!(motion is AnimationClip clip)) return;
-        Lines.Add($"clip {clip.name} {clip.length:R} {clip.isLooping}");
+        Lines.Add($"clip {clip.name} {clip.length:R} {clip.isLooping} {Settings(clip)}");
         foreach (var b in AnimationUtility.GetCurveBindings(clip).OrderBy(x => x.path).ThenBy(x => x.propertyName))
         {
             var keys = AnimationUtility.GetEditorCurve(clip, b).keys;
             Lines.Add($"range {b.path} {b.propertyName} {keys.First().time:R} {keys.Last().time:R} " +
-                $"{keys.Min(k => k.value):R} {keys.Max(k => k.value):R}");
+                $"{keys.Min(k => k.value):R} {keys.Max(k => k.value):R} {Keys(AnimationUtility.GetEditorCurve(clip,b))}");
         }
     }
 

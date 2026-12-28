@@ -12,6 +12,7 @@ using UnityEditor.SceneManagement;
 using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.Animations;
+using UnityEngine.Playables;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using Object = UnityEngine.Object;
@@ -224,6 +225,33 @@ public static class Dressed
 
     static string Clean(string s) => Regex.Replace(s, "\"instanceID\":-?\\d+", "\"instanceID\":0");
 
+    static readonly List<AnimationClip> IdleClips = new List<AnimationClip>();
+
+    static void SampleIdle(Animator animator)
+    {
+        if (IdleClips.Count == 0 || !animator.isHuman) throw new InvalidOperationException("Missing idle rig or clips");
+        using var handler = new HumanPoseHandler(animator.avatar, animator.transform);
+        var pose = new HumanPose();
+        foreach (var clip in IdleClips)
+        {
+            var graph = PlayableGraph.Create();
+            try
+            {
+                var output = AnimationPlayableOutput.Create(graph, "Idle", animator);
+                var playable = AnimationClipPlayable.Create(graph, clip);
+                output.SetSourcePlayable(playable);
+                foreach (double t in new[] { .125, .375, .75, 3.25, 14.875, 15.125, 17.75, 30.375 })
+                {
+                    playable.SetTime(t);
+                    graph.Evaluate(0);
+                    handler.GetHumanPose(ref pose);
+                    Lines.Add($"muscles {clip.name} {t:R} " + string.Join(" ", pose.muscles.Select(x => x.ToString("R"))));
+                }
+            }
+            finally { graph.Destroy(); }
+        }
+    }
+
     static void MotionData(Motion motion, string indent)
     {
         if (motion is BlendTree tree)
@@ -236,12 +264,12 @@ public static class Dressed
             }
         }
         if (!(motion is AnimationClip clip)) return;
+        if (clip.name.Contains("_Locomotion_move")) IdleClips.Add(clip);
         var set = AnimationUtility.GetAnimationClipSettings(clip);
-        Lines.Add($"{indent}clip {clip.name} {clip.length:R} loop={set.loopTime} level={set.level:R} y={set.keepOriginalPositionY} mirror={set.mirror}");
+        Lines.Add($"{indent}clip {clip.name} {clip.length:R} loop={set.loopTime} level={set.level:R} y={set.keepOriginalPositionY} mirror={set.mirror} {Comparison.Settings(clip)}");
         foreach (var b in AnimationUtility.GetCurveBindings(clip).OrderBy(x => x.path, StringComparer.Ordinal)
                      .ThenBy(x => x.type.FullName, StringComparer.Ordinal).ThenBy(x => x.propertyName, StringComparer.Ordinal))
-            Lines.Add($"{indent}curve {b.path} | {b.type.Name} {b.propertyName} " + string.Join(";",
-                AnimationUtility.GetEditorCurve(clip, b).keys.Select(k => $"{k.time:R}={k.value:R}")));
+            Lines.Add($"{indent}curve {b.path} | {b.type.Name} {b.propertyName} " + Comparison.Keys(AnimationUtility.GetEditorCurve(clip,b)));
         foreach (var b in AnimationUtility.GetObjectReferenceCurveBindings(clip).OrderBy(x => x.path, StringComparer.Ordinal))
             Lines.Add($"{indent}object {b.path} | {b.type.Name} {b.propertyName} " + string.Join(";",
                 AnimationUtility.GetObjectReferenceCurve(clip, b).Select(k => $"{k.time:R}={(k.value ? k.value.name : "null")}")));
@@ -290,6 +318,7 @@ public static class Dressed
     static void Case(string name, WriteDefaultType wd, bool cache, bool rename, bool optimize)
     {
         Lines.Clear();
+        IdleClips.Clear();
         var copy = Object.Instantiate(root);
 
         copy.SetActive(true);
@@ -349,6 +378,7 @@ public static class Dressed
                     if (l.stateMachine) Machine(l.stateMachine);
                 }
             }
+            if (name=="icons") SampleIdle(copy.GetComponent<Animator>());
         }
         finally
         {

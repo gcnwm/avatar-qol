@@ -12,6 +12,7 @@ using nadena.dev.ndmf;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Playables;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using Object = UnityEngine.Object;
@@ -543,6 +544,69 @@ namespace Zois.AvatarPoseLibrary.Tests
             Assert.IsTrue(first.SequenceEqual(before) && second.SequenceEqual(after));
             light.enabled = false;
             Assert.IsTrue(Photo().SequenceEqual(Single(clip)));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void IdleMatchesOfficialInsertionAndLoopSampling(bool optimized)
+        {
+            HumanSetup();
+            var input = Own(new AnimationClip());
+            var expected = Own(new AnimationClip { wrapMode=WrapMode.Loop });
+            var settings = AnimationUtility.GetAnimationClipSettings(input);
+            settings.loopTime=true;
+            AnimationUtility.SetAnimationClipSettings(expected,settings);
+            var binding = EditorCurveBinding.FloatCurve("",typeof(Animator),"Chest Front-Back");
+            AnimationUtility.SetEditorCurve(input,binding,AnimationCurve.Constant(0,0,.2f));
+            var curve = new AnimationCurve();
+            curve.AddKey(0,.2f);
+            curve.AddKey(15,.2f);
+            for(float time=.5f;time<15;time+=.5f)
+                curve.AddKey(time,.2f+(Mathf.PerlinNoise(time*.1f,10)-.5f)*.6f);
+            expected.SetCurve("",typeof(Animator),binding.propertyName,curve);
+            var result = Own(optimized ? MotionBuilder.CreateIdleClipFromAnalysis(
+                new MotionBuilder.ClipAnalysisCache().Get(input),.6f,"Idle") : MotionBuilder.IdleAnimation(input,.6f));
+            curve = AnimationUtility.GetEditorCurve(expected,binding);
+            var actual = AnimationUtility.GetEditorCurve(result,binding);
+            var animator = root.GetComponent<Animator>();
+            float[] Sample(AnimationClip clip)
+            {
+                var graph = UnityEngine.Playables.PlayableGraph.Create();
+                try
+                {
+                    var output = UnityEngine.Animations.AnimationPlayableOutput.Create(graph,"Motion",animator);
+                    var playable = UnityEngine.Animations.AnimationClipPlayable.Create(graph,clip);
+                    output.SetSourcePlayable(playable);
+                    using var handler = new HumanPoseHandler(animator.avatar,root.transform);
+                    var pose = new HumanPose();
+                    var values = new List<float>();
+                    foreach(var time in new[]{.125,.375,.75,3.25,14.875,15.125,17.75,30.375})
+                    {
+                        playable.SetTime(time);
+                        graph.Evaluate(0);
+                        handler.GetHumanPose(ref pose);
+                        values.AddRange(pose.muscles);
+                    }
+                    return values.ToArray();
+                }
+                finally { graph.Destroy(); }
+            }
+            var a = Sample(expected);
+            var b = Sample(result);
+            var delta = a.Zip(b,(x,y)=>Mathf.Abs(x-y)).Max();
+            var first = AnimationUtility.GetAnimationClipSettings(expected);
+            var second = AnimationUtility.GetAnimationClipSettings(result);
+            Log($"idle optimized={optimized} tangent={curve[1].inTangent:R}/{actual[1].inTangent:R} stop={first.stopTime}/{second.stopTime} muscleDelta={delta:R}");
+            Assert.Greater(a.Max()-a.Min(),.01f);
+            Assert.LessOrEqual(delta,1e-6f);
+            Assert.AreEqual(JsonUtility.ToJson(first),JsonUtility.ToJson(second));
+            Assert.AreEqual(curve.length,actual.length);
+            for(int i=0;i<curve.length;i++)
+            {
+                Assert.AreEqual(curve[i],actual[i]);
+                Assert.AreEqual(AnimationUtility.GetKeyLeftTangentMode(curve,i),AnimationUtility.GetKeyLeftTangentMode(actual,i));
+                Assert.AreEqual(AnimationUtility.GetKeyRightTangentMode(curve,i),AnimationUtility.GetKeyRightTangentMode(actual,i));
+            }
         }
 
         AnimationClip HumanSetup(bool alternate = false)
