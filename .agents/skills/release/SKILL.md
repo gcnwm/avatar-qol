@@ -7,7 +7,7 @@ description: Package and release VPM packages in this repository. Use when gener
 
 ## Packaging
 
-`tools/check.ps1 Build` only packages, while `Full` runs all tests as well; see [testing](../testing/SKILL.md). Packaging writes ZIPs and the index to `dist/` without publishing. Packaging checks licenses, GUIDs, restricted assets, and versions. Already-released versions cannot be built again.
+`tools/check.ps1 Build` only packages, while `Full` runs all tests as well; see [testing](../testing/SKILL.md). Packaging writes ZIPs and the index to `dist/` without publishing. Packaging checks licenses, GUIDs, restricted assets, and versions. Already-released versions cannot be built again: `Build` stops, and `Full` runs the checks without writing a ZIP.
 
 ## Versions
 
@@ -28,7 +28,7 @@ description: Package and release VPM packages in this repository. Use when gener
 Get owner approval before doing the following. Tests and packaging run locally; Vercel only builds the site.
 
 1. Add the version to `website/content/docs/<package>/changelog.mdx` and its `zh` and `ja` pages.
-2. Run `tools/check.ps1 Full`. Copy the entry of the new version from `dist/index.json` to `versions.json`, and commit it without pushing.
+2. Set the new version in `package.json` and run `tools/check.ps1 Full`. Copy the entry of the new version from `dist/index.json` to `versions.json`, and commit it without pushing.
 3. Create the signed tag, push the tag only, and create the GitHub Release with the verified ZIP.
 4. Run `tools/verify-downloads.ps1`. It downloads each released ZIP anonymously and checks its SHA-256.
 5. Check that `https://vpm.zois.me/index.json` lists the new version. Vercel builds the site from `main`, so push `versions.json` only after the ZIP is online.

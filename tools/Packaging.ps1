@@ -1,6 +1,7 @@
 function New-Distribution {
 #requires -Version 7.2
-param([string]$Package)
+# VerifyReleased checks a package whose version is already released, without writing its ZIP.
+param([string]$Package, [switch]$VerifyReleased)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $base = 'https://github.com/gcnwm/avatar-qol/releases'
@@ -29,7 +30,8 @@ foreach ($folder in $folders) {
         if ($blocked.Count -ne $rule.denyCount) { throw "Incomplete exclusion list for $id" }
     }
     if (!$packages[$id]) { $packages[$id] = @{ versions = @{} } }
-    if ($packages[$id].versions[$v]) { throw "Version $id $v already released" }
+    $released = [bool]$packages[$id].versions[$v]
+    if ($released -and !$VerifyReleased) { throw "Version $id $v already released" }
     $file = "$id-$v.zip"
     $zip = "$out/$file"
     $temp = "$zip.$([guid]::NewGuid()).tmp"
@@ -84,9 +86,13 @@ foreach ($folder in $folders) {
             }
             Write-Output "Verified license, $($guids.Count) GUIDs, $($archive.Entries.Count) entries and $($blocked.Count) exclusion checks"
         } finally { $archive.Dispose() }
-        Move-Item -LiteralPath $temp -Destination $zip -Force
+        if (!$released) { Move-Item -LiteralPath $temp -Destination $zip -Force }
     } finally {
         if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
+    }
+    if ($released) {
+        Write-Output "Version $id $v already released, checked without writing a ZIP. Set a new version before releasing."
+        continue
     }
     $pkg | Add-Member url "$base/download/$($rule.tagPrefix)-v$v/$file"
     $pkg | Add-Member zipSHA256 (Get-FileHash $zip).Hash.ToLowerInvariant()
