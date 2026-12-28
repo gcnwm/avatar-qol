@@ -62,6 +62,11 @@ foreach ($folder in $folders) {
                     } elseif ($entry.Name.EndsWith('.meta')) {
                         if ($text -notmatch '(?m)^guid: ([a-f0-9]{32})\s*$') { throw "Invalid GUID in $entry" }
                         $guid = $Matches[1]
+                        foreach ($reference in [regex]::Matches($text, '(?i)\bguid:\s*([a-f0-9]{32})\b')) {
+                            if ($reference.Groups[1].Value -in $blocked) {
+                                throw "Restricted GUID $($reference.Groups[1].Value) in $entry"
+                            }
+                        }
                         if ($guid -in $blocked -or $guids[$guid]) { throw "Restricted or duplicate GUID in $entry" }
                         $guids[$guid] = $entry.FullName
                     }
