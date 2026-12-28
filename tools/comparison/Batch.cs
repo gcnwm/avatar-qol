@@ -37,12 +37,16 @@ public sealed class Batch : ICallbacks
     static void Resume()
     {
         Mark("waiting for SDK configuration");
+        idleSince = -1;
         EditorApplication.update -= Tick;
         EditorApplication.update += Tick;
     }
 
     static void Tick()
     {
+        // Count from the first update. Loading alone can outlast the wait, and leaving
+        // play mode before the first delayCall makes other packages fail.
+        if (idleSince < 0) idleSince = EditorApplication.timeSinceStartup;
         if (EditorApplication.isCompiling || EditorApplication.isUpdating)
         {
             idleSince = EditorApplication.timeSinceStartup;
