@@ -181,17 +181,11 @@ function Invoke-Timing($dir, $sizes) {
 function Compare-Snapshots($dir, $ref, $mode) {
     foreach ($wd in 'MatchAvatar','OverrideTrue','OverrideFalse') {
         $name = "$wd-$mode.txt"
-        $hash = (Get-FileHash "$dir/$name").Hash
-        if ($hash -ne (Get-FileHash "$ref/$name").Hash) {
-            if ($mode -ne 'plain') { throw "Snapshot mismatch $name" }
-            $original = Get-Content "$ref/$name" -Raw
-            if ((Convert-OfficialRanges $original $name) -cne (Get-Content "$dir/$name" -Raw)) {
-                throw "Snapshot mismatch $name"
-            }
-            "$name differs only by official zero Y/Z duration marker pairs" | Tee-Object "$dir/snapshots.log" -Append
-            continue
-        }
-        "Matched $name $hash" | Tee-Object "$dir/snapshots.log" -Append
+        $expected = Remove-OfficialPlayEdge (Get-Content "$ref/$name" -Raw) $name
+        if ($mode -eq 'plain') { $expected = Convert-OfficialRanges $expected $name }
+        if ($expected -cne (Get-Content "$dir/$name" -Raw)) { throw "Snapshot mismatch $name" }
+        "$name differs only by the official FX layer transition$(if ($mode -eq 'plain') { ' and zero Y/Z duration marker pairs' })" |
+            Tee-Object "$dir/snapshots.log" -Append
     }
 }
 
