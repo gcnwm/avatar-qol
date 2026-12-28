@@ -25,8 +25,11 @@ description: Package and release VPM packages in this repository. Use when gener
 
 ## Release
 
-Get owner approval before doing the following:
+Get owner approval before doing the following. There is no CI: everything runs locally.
 
-1. Sign the commit and tag.
-2. Upload the verified ZIP and update the index.
-3. Download anonymously, verify the SHA-256, and verify installation and rollback again.
+1. Add the version to `website/content/docs/<package>/changelog.mdx` and its `zh` and `ja` pages.
+2. Run `tools/check.ps1 Full`. Copy the entry of the new version from `dist/index.json` to `versions.json`, and commit it.
+3. Create the signed tag, push, and create the GitHub Release with the verified ZIP.
+4. Run `tools/site.ps1 -Verify`. It downloads each listed ZIP anonymously, checks its SHA-256 and builds `website/out`.
+5. Push the content of `website/out` to the `gh-pages` branch, which GitHub Pages serves at `vpm.zois.me`.
+6. Verify installation and rollback again from the public listing.
