@@ -17,10 +17,17 @@ namespace com.hhotatea.avatar_pose_library.editor
     {
         private readonly string fileName;
         private readonly string filePath;
+        private readonly string contentKey;
         private CacheModel cacheAsset;
 
-        public CacheSave(string guid)
+        public CacheSave(string guid) : this(guid, null)
         {
+        }
+
+        /// <param name="contentKey">Rejects a cache saved with another key. Null skips the check.</param>
+        internal CacheSave(string guid, string contentKey)
+        {
+            this.contentKey = contentKey;
             fileName = "curves2-" + guid;
             filePath = EnsureFilePath(Path.ChangeExtension(fileName, "asset"));
             cacheAsset = AssetDatabase.LoadAssetAtPath<CacheModel>(filePath);
@@ -32,6 +39,43 @@ namespace com.hhotatea.avatar_pose_library.editor
             {
                 if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheSave2", filePath));
             }
+        }
+
+        /// <summary>
+        /// Covers what the cached assets depend on but AvatarPoseData.ToHash() leaves out. ToHash()
+        /// also names the parameters, so it must stay identical to the official 1.2.44.
+        /// </summary>
+        internal static string ContentKey(AvatarPoseData data)
+        {
+            var hash = new Hash128();
+            hash.Append(data.menuLanguage ?? "");
+            foreach (var category in data.categories)
+            {
+                foreach (var pose in category.poses)
+                {
+                    AppendClip(ref hash, pose.beforeAnimationClip);
+                    AppendClip(ref hash, pose.animationClip);
+                    AppendClip(ref hash, pose.afterAnimationClip);
+                }
+            }
+            return hash.ToString();
+        }
+
+        private static void AppendClip(ref Hash128 hash, AnimationClip clip)
+        {
+            hash.Append(clip ? 1 : 0);
+            if (!clip) return;
+            // Unnamed poses use the clip name as their menu label.
+            hash.Append(clip.name);
+            var path = AssetDatabase.GetAssetPath(clip);
+            if (string.IsNullOrEmpty(path) || EditorUtility.IsDirty(clip))
+            {
+                // The build reads unsaved edits, which the dependency hash does not include.
+                hash.Append(EditorJsonUtility.ToJson(clip));
+                return;
+            }
+            var dependencies = AssetDatabase.GetAssetDependencyHash(path);
+            HashUtilities.AppendHash(ref dependencies, ref hash);
         }
 
         public void Delete()
@@ -72,7 +116,6 @@ namespace com.hhotatea.avatar_pose_library.editor
         {
             asset.name = Path.GetFileNameWithoutExtension(filePath);
             AssetDatabase.CreateAsset(asset, filePath);
-            AssetDatabase.SaveAssets();
             if (AplLog.Verbose) AplLog.Detail(AplText.Get("CacheSave5", filePath));
             cacheAsset = asset;
         }
@@ -86,6 +129,7 @@ namespace com.hhotatea.avatar_pose_library.editor
             if (!cacheAsset.menuObject) return false;
             if (!cacheAsset.paramObject) return false;
             if (cacheAsset.version != DynamicVariables.CurrentVersion.ToString()) return false;
+            if (contentKey != null && cacheAsset.contentKey != contentKey) return false;
             if (HasInvalidTrackingControl(cacheAsset.paramLayer)) return false;
             return true;
         }
@@ -239,6 +283,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 Create(asset);
 
                 asset.version = DynamicVariables.CurrentVersion.ToString();
+                asset.contentKey = contentKey;
                 asset.libraryName = asset.menuObject.name;
                 SaveAnimator(asset.locomotionLayer, filePath);
                 SaveAnimator(asset.paramLayer, filePath);
@@ -247,7 +292,8 @@ namespace com.hhotatea.avatar_pose_library.editor
                 asset.paramObject = SaveGameObject(asset.paramObject);
 
                 EditorUtility.SetDirty(asset);
-                AssetDatabase.SaveAssets();
+                // SaveAssets would also write the user's unsaved assets.
+                AssetDatabase.SaveAssetIfDirty(asset);
                 AssetDatabase.ImportAsset(filePath, ImportAssetOptions.ForceSynchronousImport);
 
                 // ImportAsset can replace the imported main asset and its sub-assets. Do not

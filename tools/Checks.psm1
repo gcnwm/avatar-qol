@@ -434,7 +434,7 @@ function Invoke-AplCheck($mode, $unityPath, $root, $sizes, $package, $timeoutSec
             }
             Full {
                 Invoke-Matrix $work
-                New-Distribution | Tee-Object "$output/build.log"
+                New-Distribution -VerifyReleased | Tee-Object "$output/build.log"
                 & "$PSScriptRoot/migration/Conflicts.ps1" "$work/Conflicts" | Tee-Object "$output/conflicts.log"
                 Invoke-Migration $work
             }
