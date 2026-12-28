@@ -232,6 +232,12 @@ function Test-DressedDelta($dir, $ref, $case) {
 }
 
 function Compare-Dressed($dir, $ref) {
+    foreach ($i in 0..3) {
+        $icon = "icon-icons-P$i.png"
+        $hash = (Get-FileHash "$dir/$icon").Hash
+        if ($hash -ne (Get-FileHash "$ref/$icon").Hash) { throw "Dressed icon mismatch $icon" }
+        "$icon identical 64x64 PNG $hash" | Add-Content "$dir/dressed-comparison.log"
+    }
     $failed = @()
     foreach ($case in 'match','on','off','cache-first','cache-second','rename','aao') {
         $hashes = foreach ($project in $dir,$ref) {

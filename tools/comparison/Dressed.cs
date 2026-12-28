@@ -34,8 +34,9 @@ public static class Dressed
     {
         var skin = Child(name, parent).gameObject.AddComponent<SkinnedMeshRenderer>();
         var m = new Mesh { name = name };
-        m.vertices = new[] { Vector3.zero, Vector3.right, Vector3.up };
-        m.triangles = new[] { 0, 1, 2 };
+        m.vertices = new[] { new Vector3(-.3f,.8f,0), new Vector3(.3f,.8f,0), new Vector3(0,1.6f,0) };
+        m.triangles = new[] { 0, 1, 2, 2, 1, 0 };
+        if (name == "Sleeve") m.vertices = new[]{new Vector3(-.52f,1.4f,.2f),new Vector3(-.25f,1.4f,.2f),new Vector3(-.35f,1.55f,.2f)};
         m.boneWeights = Enumerable.Repeat(new BoneWeight { weight0 = 1 }, 3).ToArray();
         m.bindposes = new[] { bone.worldToLocalMatrix * skin.transform.localToWorldMatrix };
         foreach (var shape in new[] { "Smile", "Angry" })
@@ -110,9 +111,40 @@ public static class Dressed
         var other = new Material(paint);
         AssetDatabase.CreateAsset(other, Dir + "/Other.mat");
         root = new GameObject("Dressed", typeof(Animator), typeof(VRCAvatarDescriptor));
+        root.GetComponent<VRCAvatarDescriptor>().ViewPosition = Vector3.up * 1.5f;
         var arm = Child("Armature", root.transform);
         var hips = Child("Hips", arm);
-        var chest = Child("Chest", hips);
+        hips.localPosition = Vector3.up * .95f;
+        Transform Bone(string name, Transform parent, float x, float y, float z=0)
+        {
+            var t = Child(name,parent);
+            t.localPosition = new Vector3(x,y,z);
+            return t;
+        }
+        var chest = Bone("Chest",Bone("Spine",hips,0,.16f),0,.22f);
+        Bone("Head",Bone("Neck",chest,0,.18f),0,.12f);
+        foreach (var side in new[]{"Left","Right"})
+        {
+            int s = side=="Left" ? -1 : 1;
+            var thigh = Bone(side+"UpperLeg",hips,s*.1f,-.05f);
+            var calf = Bone(side+"LowerLeg",thigh,0,-.42f,.02f);
+            Bone(side+"Foot",calf,0,-.41f,-.02f);
+            var upper = Bone(side+"UpperArm",chest,s*.2f,.11f);
+            var lower = Bone(side+"LowerArm",upper,s*.29f,0,-.01f);
+            Bone(side+"Hand",lower,s*.26f,0,.01f);
+        }
+        var bones = root.GetComponentsInChildren<Transform>();
+        var rig = AvatarBuilder.BuildHumanAvatar(root,new HumanDescription {
+            skeleton=bones.Select(t=>new SkeletonBone {name=t.name,position=t.localPosition,
+                rotation=t.localRotation,scale=t.localScale}).ToArray(),
+            human=bones.Skip(2).Select(t=>new HumanBone {boneName=t.name,humanName=t.name,
+                limit=new HumanLimit {useDefaultValues=true}}).ToArray(),
+            upperArmTwist=.5f,lowerArmTwist=.5f,upperLegTwist=.5f,lowerLegTwist=.5f,armStretch=.05f,legStretch=.05f
+        });
+        if (!rig.isHuman || !rig.isValid) throw new InvalidOperationException("Invalid dressed rig");
+        AssetDatabase.CreateAsset(rig,Dir + "/Rig.asset");
+        root.GetComponent<Animator>().avatar = rig;
+        Skin("Sleeve",root.transform,root.GetComponentsInChildren<Transform>().Single(t=>t.name=="LeftUpperArm"),paint);
         var face = Skin("Face", root.transform, chest, paint);
 
         var outfit = Child("Outfit", root.transform);
@@ -139,6 +171,7 @@ public static class Dressed
             { new ChangedShape { Object = body, ShapeName = "Angry", ChangeType = ShapeChangeType.Set, Value = 70 } };
         var proxy = GameObject.CreatePrimitive(PrimitiveType.Cube);
         proxy.name = "Proxy";
+        proxy.transform.localScale = Vector3.one * .05f;
         proxy.transform.SetParent(outfit, false);
         proxy.GetComponent<Renderer>().sharedMaterial = paint;
         var boneProxy = proxy.AddComponent<ModularAvatarBoneProxy>();
@@ -178,6 +211,13 @@ public static class Dressed
         library.data.categories.Add(group);
         Merge("Same", 1);
         Merge("Late", 2);
+        for (int i=0; i<4; ++i)
+        {
+            var clip = new AnimationClip {name="Arm"+i};
+            AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve("",typeof(Animator),"Left Arm Down-Up"),AnimationCurve.Constant(0,1,-.6f+i*.4f));
+            AnimationUtility.SetEditorCurve(clip,EditorCurveBinding.FloatCurve("",typeof(Animator),"LeftHand.Index.1 Stretched"),AnimationCurve.Constant(0,1,.4f));
+            AssetDatabase.CreateAsset(clip,$"{Dir}/Arm{i}.anim");
+        }
         if (!EditorSceneManager.SaveScene(scene, Dir + "/Dressed.unity")) throw new IOException(Dir);
         AssetDatabase.SaveAssets();
     }
@@ -251,8 +291,17 @@ public static class Dressed
     {
         Lines.Clear();
         var copy = Object.Instantiate(root);
+
+        copy.SetActive(true);
         copy.name = "Dressed";
         var lib = copy.GetComponentInChildren<AvatarPoseLibrary>();
+        if (name=="icons")
+            for (int i=0;i<4;i++)
+            {
+                var pose=lib.data.categories[0].poses[i];
+                pose.autoThumbnail=true;
+                pose.animationClip=AssetDatabase.LoadAssetAtPath<AnimationClip>($"{Dir}/Arm{i}.anim");
+            }
         lib.data.writeDefaultType = wd;
         lib.data.enableUseCache = cache;
         if (rename)
@@ -271,6 +320,23 @@ public static class Dressed
             var desc = copy.GetComponent<VRCAvatarDescriptor>();
             Tree(copy.transform, "");
             Comparison.DumpParametersAndMenu(desc, Lines);
+            int icons = 0;
+            void SaveIcons(VRCExpressionsMenu menu)
+            {
+                foreach (var c in menu.controls)
+                {
+                    if (c.subMenu) SaveIcons(c.subMenu);
+                    if (!Regex.IsMatch(c.name, "^P[0-3]$")) continue;
+                    if (!c.icon || c.icon.width != 64 || c.icon.height != 64)
+                        throw new InvalidOperationException("Invalid icon " + c.name);
+                    var pixels = c.icon.GetPixels32();
+                    if (!pixels.Any(p => p.a > 0)) throw new InvalidOperationException("Blank icon " + c.name);
+                    File.WriteAllBytes($"icon-{name}-{c.name}.png", c.icon.EncodeToPNG());
+                    icons++;
+                }
+            }
+            if (name=="icons") SaveIcons(desc.expressionsMenu);
+            if (name=="icons" && icons != 4) throw new InvalidOperationException("Expected four dressed icons");
             foreach (var layer in desc.baseAnimationLayers.Concat(desc.specialAnimationLayers))
             {
                 if (!(layer.animatorController is AnimatorController controller)) continue;
@@ -284,7 +350,10 @@ public static class Dressed
                 }
             }
         }
-        finally { Object.DestroyImmediate(copy); }
+        finally
+        {
+            Object.DestroyImmediate(copy);
+        }
         if (!Lines.Any(x => x.StartsWith("layer ")) || !Lines.Any(x => x.Contains("AnimPosePlay_") || x.Contains("RenamedPlay")))
             throw new InvalidOperationException("Missing dressed output " + name);
         File.WriteAllLines($"dressed-{name}.txt", Lines);
@@ -293,15 +362,17 @@ public static class Dressed
 
     public static void Run()
     {
+        QualitySettings.antiAliasing = 0;
         Comparison.ReferenceSettings();
         root = EditorSceneManager.OpenScene(Dir + "/Dressed.unity").GetRootGameObjects().Single();
+        root.SetActive(false);
         Case("match", WriteDefaultType.MatchAvatar, false, false, false);
         Case("on", WriteDefaultType.OverrideTrue, false, false, false);
         Case("off", WriteDefaultType.OverrideFalse, false, false, false);
         Case("cache-first", WriteDefaultType.MatchAvatar, true, false, false);
         Case("cache-second", WriteDefaultType.MatchAvatar, true, false, false);
         Case("rename", WriteDefaultType.MatchAvatar, false, true, false);
+        Case("icons", WriteDefaultType.MatchAvatar, false, false, false);
         Case("aao", WriteDefaultType.MatchAvatar, false, false, true);
-        Object.DestroyImmediate(root);
     }
 }
