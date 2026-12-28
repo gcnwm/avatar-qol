@@ -103,7 +103,7 @@ public static partial class Comparison
         Require(names == File.ReadAllText("names.txt").Trim(), "legacy names");
     }
 
-    static void ReferenceSettings()
+    internal static void ReferenceSettings()
     {
         // The reference project contains only upstream code and our own menu labels.
         if (!Directory.Exists("Packages/com.hhotatea.avatar-pose-library")) return;
@@ -123,17 +123,17 @@ public static partial class Comparison
             .SetValue(null, s);
     }
 
-    static void Menu(VRCExpressionsMenu menu, string path)
+    static void Menu(VRCExpressionsMenu menu, string path, List<string> output = null)
     {
         foreach (var c in menu.controls)
         {
             var key = path + "/" + c.name;
             var size = c.icon ? $"{c.icon.width}x{c.icon.height}" : "-";
-            Lines.Add($"menu {key} {c.type} {c.parameter?.name} {c.value:R} {size} " +
+            (output ?? Lines).Add($"menu {key} {c.type} {c.parameter?.name} {c.value:R} {size} " +
                 string.Join(",", c.subParameters?.Select(x => x.name) ?? Array.Empty<string>()));
             if (c.name.StartsWith("Auto")) Require(size == "64x64", key);
             if (c.name.StartsWith("Manual")) Require(size == "32x32", key);
-            if (c.subMenu) Menu(c.subMenu, key);
+            if (c.subMenu) Menu(c.subMenu, key, output);
         }
     }
 
@@ -186,6 +186,13 @@ public static partial class Comparison
         }
     }
 
+    internal static void DumpParametersAndMenu(VRCAvatarDescriptor desc, List<string> output)
+    {
+        foreach (var x in desc.expressionParameters.parameters)
+            output.Add($"param {x.name} {x.valueType} {x.defaultValue:R} {x.saved} {x.networkSynced}");
+        Menu(desc.expressionsMenu, "", output);
+    }
+
     public static void Build()
     {
         var root = EditorSceneManager.OpenScene(Scene).GetRootGameObjects().Single();
@@ -204,9 +211,7 @@ public static partial class Comparison
             Lines.Add($"settings {settings.minMaxHeight:R} {settings.paramRate:R} {settings.audioVolume:R} {settings.texSize}");
             using (new OverrideTemporaryDirectoryScope(null)) AvatarProcessor.ProcessAvatar(copy);
             var desc = copy.GetComponent<VRCAvatarDescriptor>();
-            foreach (var x in desc.expressionParameters.parameters)
-                Lines.Add($"param {x.name} {x.valueType} {x.defaultValue:R} {x.saved} {x.networkSynced}");
-            Menu(desc.expressionsMenu, "");
+            DumpParametersAndMenu(desc, Lines);
             foreach (var audio in copy.GetComponentsInChildren<AudioSource>(true))
                 Lines.Add($"audio {audio.volume:R} {audio.pitch:R} {audio.minDistance:R} {audio.maxDistance:R} {audio.rolloffMode}");
             foreach (var layer in desc.baseAnimationLayers.Concat(desc.specialAnimationLayers))

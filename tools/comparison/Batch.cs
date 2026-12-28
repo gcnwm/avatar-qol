@@ -90,7 +90,8 @@ public sealed class Batch : ICallbacks
                     typeof(Comparison).GetMethod("Upgrade").Invoke(null, new object[] { stage });
                     break;
                 case "measure": Comparison.Measure(); break;
-                case "create": Comparison.Create(); break;
+                case "create": Comparison.Create(); Dressed.Create(); break;
+                case "dressed": Dressed.Run(); break;
                 case "legacy": Comparison.Legacy(); break;
                 case "plain":
                 case "aao": Comparison.Build(); break;

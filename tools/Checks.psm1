@@ -178,6 +178,59 @@ function Compare-Snapshots($dir, $ref, $mode) {
     }
 }
 
+function Test-DressedDelta($dir, $ref, $case) {
+    $file = "dressed-$case.txt.normalized.txt"
+    $original = Get-Content "$ref/$file"
+    $actual = Get-Content "$dir/$file"
+    $delta = "$dir/delta-$case.txt"
+    $labels = [Collections.Generic.List[string]]::new()
+    $markers = 0
+    $j = 0
+    for ($i = 0; $i -lt $original.Count; $i++) {
+        $line = $original[$i]
+        if ($line -cmatch '^(menu /Dressed/Settings.*?) ((?:SubMenu|Toggle|RadialPuppet) .*?) 128x128 (.*)$') {
+            $labels.Add($Matches[1])
+            $expected = $Matches[2] + ' 256x256 ' + $Matches[3]
+            if ($actual[$j] -cnotmatch '^(menu /Dressed/Pose options.*?) ((?:SubMenu|Toggle|RadialPuppet) .*)$' -or
+                $Matches[2] -cne $expected) { return $false }
+            $labels.Add($Matches[1])
+            "-$line","+$( $actual[$j] )" | Add-Content $delta
+        } elseif ($line -cne $actual[$j]) { return $false }
+        $j++
+        # Unity expands the official SetCurve duration marker to XYZ. APL Next
+        # writes X only. Require both extra tracks to duplicate X exactly.
+        if ($case -ne 'aao' -and $line -cmatch '^(\s+curve FakeAnimationKey \| Transform m_LocalPosition\.)x( 0=0;[\d.]+=0)$') {
+            foreach ($axis in 'y','z') {
+                $i++
+                if ($original[$i] -cne ($Matches[1] + $axis + $Matches[2])) { return $false }
+                "-$($original[$i])" | Add-Content $delta
+            }
+            $markers++
+        }
+    }
+    $names = [Text.Encoding]::UTF8.GetBytes(($labels -join [char]10))
+    $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($names))
+    return $j -eq $actual.Count -and $markers -eq $(if ($case -eq 'aao') { 0 } else { 33 }) -and
+        $labels.Count -eq 26 -and $digest -eq 'C4BD602984DC2861B8F61851BBDB30E6B62ED389EAE009DC7B684D0E4A878ACF'
+}
+
+function Compare-Dressed($dir, $ref) {
+    $failed = @()
+    foreach ($case in 'match','on','off','cache-first','cache-second','rename','aao') {
+        $hashes = foreach ($project in $dir,$ref) {
+            $path = "$project/dressed-$case.txt"
+            # MA appends a new random UUID to relocated bones on each build.
+            $text = (Get-Content $path -Raw) -creplace '\$[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}', '$ID'
+            $text | Set-Content "$path.normalized.txt" -NoNewline
+            (Get-FileHash "$path.normalized.txt").Hash
+        }
+        if (!(Test-DressedDelta $dir $ref $case)) { $failed += $case }
+        else { Write-Host "$case verified expected menu and duration marker differences. See delta-$case.txt" }
+        "$case Next=$($hashes[0]) Reference=$($hashes[1])" | Add-Content "$dir/dressed-comparison.log"
+    }
+    if ($failed) { throw "Dressed differences: $failed" }
+}
+
 function Invoke-Matrix($root, $source, $upgrade = @()) {
     $dir = "$root/Next"
     $ref = "$root/Reference"
@@ -189,7 +242,7 @@ function Invoke-Matrix($root, $source, $upgrade = @()) {
         }
     }
     Invoke-UnityStage $dir create
-    Copy-Item "$dir/Assets/Input" "$ref/Assets" -Recurse
+    Copy-Item "$dir/Assets/Input","$dir/Assets/DressedInput" "$ref/Assets" -Recurse
     foreach ($mode in 'plain','aao') {
         foreach ($project in $dir,$ref) {
             if ($mode -eq 'aao') {
@@ -202,6 +255,8 @@ function Invoke-Matrix($root, $source, $upgrade = @()) {
         Invoke-Tests $dir $mode
         Compare-Snapshots $dir $ref $mode
     }
+    foreach ($project in $dir,$ref) { Invoke-UnityStage $project dressed }
+    Compare-Dressed $dir $ref
     Copy-Item "$PSScriptRoot/fixtures/names.txt" $dir
     Get-ChildItem "$PSScriptRoot/fixtures" -Exclude names.txt | Copy-Item -Destination "$dir/Assets"
     foreach ($stage in 'legacy','ids','reopen','ui','lifecycle') { Invoke-UnityStage $dir $stage }
