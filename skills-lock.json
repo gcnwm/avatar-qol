@@ -1,5 +1,12 @@
 {
   "skills": {
+    "fumadocs": {
+      "commit": "75a7bdbb23dc88c35a102a7a5fb3287a0d79500a",
+      "computedHash": "c5bf5adf937b20aaa4365b20ad6df1cc34b5b7b0f57d005e8fc4097d1dff2c84",
+      "skillPath": "skills/fumadocs/SKILL.md",
+      "source": "fuma-nama/fumadocs",
+      "sourceType": "github"
+    },
     "ndmf-plugin-builder": {
       "commit": "4a15b288a26c4291de8fe2b9bbfdfabbedd4471c",
       "computedHash": "002635afe66844fe363b8d3fc945256a30f6490c2c0ce52ba7e2d96e875dc28b",
