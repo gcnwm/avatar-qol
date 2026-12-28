@@ -86,7 +86,6 @@ namespace com.hhotatea.avatar_pose_library.logic
         private int texSize;
         internal long RenderTextureBytes => renderTexture ? UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(renderTexture) : 0L;
 
-        private static readonly HashSet<string> HumanAnimatorProperties = CreateHumanAnimatorProperties();
         private static readonly HashSet<string> SupportedTransformProperties = new HashSet<string>(StringComparer.Ordinal)
         {
             "m_LocalPosition.x", "m_LocalPosition.y", "m_LocalPosition.z",
@@ -96,39 +95,12 @@ namespace com.hhotatea.avatar_pose_library.logic
             "m_LocalScale.x", "m_LocalScale.y", "m_LocalScale.z",
         };
 
-        private static HashSet<string> CreateHumanAnimatorProperties()
-        {
-            var set = new HashSet<string>(HumanTrait.MuscleName, StringComparer.Ordinal);
-            foreach (var prefix in new[] { "RootT", "MotionT", "LeftFootT", "RightFootT", "LeftHandT", "RightHandT" })
-            {
-                set.Add(prefix + ".x");
-                set.Add(prefix + ".y");
-                set.Add(prefix + ".z");
-            }
-            foreach (var prefix in new[] { "RootQ", "MotionQ", "LeftFootQ", "RightFootQ", "LeftHandQ", "RightHandQ" })
-            {
-                set.Add(prefix + ".x");
-                set.Add(prefix + ".y");
-                set.Add(prefix + ".z");
-                set.Add(prefix + ".w");
-            }
-            foreach (var side in new[] { "LeftHand", "RightHand" })
-                foreach (var finger in new[] { "Thumb", "Index", "Middle", "Ring", "Little" })
-                {
-                    set.Add($"{side}.{finger}.Spread");
-                    for (int joint = 1; joint <= 3; joint++)
-                        set.Add($"{side}.{finger}.{joint} Stretched");
-                }
-            return set;
-        }
-
         private readonly ShapeLinks links;
         private readonly TransformSnapshot[] transformSnapshots;
         private readonly RendererSnapshot[] rendererSnapshots;
         private readonly BlendShapeSnapshot[] blendShapeSnapshots;
         private readonly Dictionary<string, int> transformIndexByPath;
         private readonly HashSet<string> duplicatePaths;
-        private readonly int[] humanBoneIndices;
         private readonly bool canUseTargetedRestore;
         private readonly bool hasHumanAvatar;
         private readonly List<int> dirtyTransformIndices = new List<int>(64);
@@ -151,10 +123,9 @@ namespace com.hhotatea.avatar_pose_library.logic
             this.links = links;
 
             var transformList = new List<TransformSnapshot>(64);
-            var transformToIndex = new Dictionary<Transform, int>(64);
             transformIndexByPath = new Dictionary<string, int>(64, StringComparer.Ordinal);
             duplicatePaths = new HashSet<string>(StringComparer.Ordinal);
-            IndexHierarchy(contextObject.transform, string.Empty, transformList, transformToIndex, transformIndexByPath, duplicatePaths);
+            IndexHierarchy(contextObject.transform, string.Empty, transformList, transformIndexByPath, duplicatePaths);
             transformSnapshots = transformList.ToArray();
             dirtyTransformMarks = new bool[transformSnapshots.Length];
 
@@ -194,32 +165,16 @@ namespace com.hhotatea.avatar_pose_library.logic
                 {
                     headInverse = Quaternion.Inverse(headTransform.rotation);
                 }
-                var boneSet = new HashSet<int> { 0 };
-                foreach (HumanBodyBones bone in Enum.GetValues(typeof(HumanBodyBones)))
-                {
-                    if (bone == HumanBodyBones.LastBone) continue;
-                    var bt = avatarAnimator.GetBoneTransform(bone);
-                    while (bt != null && transformToIndex.TryGetValue(bt, out int idx))
-                    {
-                        boneSet.Add(idx);
-                        if (idx == 0) break;
-                        bt = bt.parent;
-                    }
-                }
-                humanBoneIndices = new int[boneSet.Count];
-                boneSet.CopyTo(humanBoneIndices);
                 hasHumanAvatar = true;
                 canUseTargetedRestore = true;
             }
             else if (avatarAnimator == null || avatarAnimator.avatar == null)
             {
-                humanBoneIndices = Array.Empty<int>();
                 hasHumanAvatar = false;
                 canUseTargetedRestore = true;
             }
             else
             {
-                humanBoneIndices = Array.Empty<int>();
                 hasHumanAvatar = false;
                 canUseTargetedRestore = false;
             }
@@ -257,13 +212,11 @@ namespace com.hhotatea.avatar_pose_library.logic
             Transform node,
             string path,
             List<TransformSnapshot> snapshots,
-            Dictionary<Transform, int> transformToIndex,
             Dictionary<string, int> indexByPath,
             HashSet<string> duplicatePaths)
         {
             int idx = snapshots.Count;
             snapshots.Add(new TransformSnapshot(node));
-            transformToIndex[node] = idx;
             if (!indexByPath.ContainsKey(path)) indexByPath[path] = idx;
             else duplicatePaths.Add(path);
 
@@ -272,7 +225,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             {
                 var child = node.GetChild(i);
                 string childPath = path.Length == 0 ? child.name : path + "/" + child.name;
-                IndexHierarchy(child, childPath, snapshots, transformToIndex, indexByPath, duplicatePaths);
+                IndexHierarchy(child, childPath, snapshots, indexByPath, duplicatePaths);
             }
         }
 
@@ -340,12 +293,7 @@ namespace com.hhotatea.avatar_pose_library.logic
             for (int i = 0; i < floatBindings.Length; i++)
             {
                 var b = floatBindings[i];
-                if (b.type == typeof(Animator))
-                {
-                    if (!hasHumanAvatar || !string.IsNullOrEmpty(b.path) || !HumanAnimatorProperties.Contains(b.propertyName))
-                        return false;
-                }
-                else if (b.type == typeof(Transform))
+                if (b.type == typeof(Transform))
                 {
                     if (!SupportedTransformProperties.Contains(b.propertyName))
                         return false;
@@ -397,7 +345,8 @@ namespace com.hhotatea.avatar_pose_library.logic
             avatarGO.SetActive(true);
             hasLinks = links != null && links.HasLinks;
 
-            usePlayableGraph = avatarAnimator != null && avatarAnimator.gameObject == avatarGO;
+            // A zero-delta graph evaluation does not extract humanoid root motion like AnimationMode.
+            usePlayableGraph = !hasHumanAvatar && avatarAnimator != null && avatarAnimator.gameObject == avatarGO;
             if (usePlayableGraph)
             {
                 originalCullingMode = avatarAnimator.cullingMode;
@@ -487,16 +436,11 @@ namespace com.hhotatea.avatar_pose_library.logic
                 return;
             }
 
-            bool hasAnimatorCurves = false;
             floatBindings ??= AnimationUtility.GetCurveBindings(poseClip);
             for (int i = 0; i < floatBindings.Length; i++)
             {
                 var b = floatBindings[i];
-                if (b.type == typeof(Animator))
-                {
-                    hasAnimatorCurves = true;
-                }
-                else if (b.type == typeof(Transform) || b.type == typeof(GameObject))
+                if (b.type == typeof(Transform) || b.type == typeof(GameObject))
                 {
                     if (duplicatePaths.Contains(b.path))
                         dirtyAllTransforms = true;
@@ -514,12 +458,6 @@ namespace com.hhotatea.avatar_pose_library.logic
                 {
                     dirtyRenderers = true;
                 }
-            }
-
-            if (hasAnimatorCurves)
-            {
-                for (int i = 0; i < humanBoneIndices.Length; i++)
-                    MarkTransformDirty(humanBoneIndices[i]);
             }
 
             if (objBindings.Length > 0)
@@ -595,10 +533,7 @@ namespace com.hhotatea.avatar_pose_library.logic
         {
             floatBindings ??= AnimationUtility.GetCurveBindings(poseClip);
             objBindings ??= AnimationUtility.GetObjectReferenceCurveBindings(poseClip);
-            bool hasObjectCurves = objBindings.Length > 0;
-            float sampleTime = poseClip.length <= 0f
-                ? 0f
-                : (!hasObjectCurves || MotionBuilder.IsMoveAnimation(poseClip)) ? 0.5f : 0f;
+            float sampleTime = MotionBuilder.IsMoveAnimation(poseClip) ? 0.5f : 0f;
 
             if (CanSampleWithPlayableGraph(floatBindings, objBindings))
             {
@@ -644,6 +579,9 @@ namespace com.hhotatea.avatar_pose_library.logic
             }
             DestroyPlayableGraph();
 
+            var root = avatarGO.transform;
+            var position = root.localPosition;
+            var rotation = root.localRotation;
             AnimationMode.StartAnimationMode();
             try
             {
@@ -670,6 +608,7 @@ namespace com.hhotatea.avatar_pose_library.logic
                 {
                     AnimationMode.StopAnimationMode();
                 }
+                root.SetLocalPositionAndRotation(position, rotation);
                 if (hasLinks) RestoreBlendShapes();
             }
         }
