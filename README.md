@@ -4,7 +4,7 @@ APL Next 可以在 Unity 中为 VRChat Avatar 创建姿势菜单。当前版本�
 
 ## 本地使用
 
-使用 Unity 2022.3.22f1。先在项目副本中安装 VRChat Avatars SDK 3.10.7、NDMF 1.15.4 和 Modular Avatar 1.20.1。然后在 Unity Package Manager 中选择从磁盘安装，打开 `packages/me.zois.avatar-pose-library/package.json`。
+以下步骤适用于没有安装官方包的工程。使用 Unity 2022.3.22f1。先在项目副本中安装 VRChat Avatars SDK 3.10.7、NDMF 1.15.4 和 Modular Avatar 1.20.1。然后在 Unity Package Manager 中选择从磁盘安装，打开 `packages/me.zois.avatar-pose-library/package.json`。
 
 装过旧版 Folder Import 的用户请先卸载再安装。如果项目已有官方 AvatarPoseLibrary，请先备份完整项目并检查其他包是否依赖它。不要让两套组件脚本同时存在。依赖冲突未解决前请继续使用旧版。需要回退时关闭 Unity，恢复完整备份。
 
@@ -29,7 +29,7 @@ vrc-get user-package add $package
 vrc-get install --offline --prerelease -p $project me.zois.avatar-pose-library 2.0.0-alpha.1
 ~~~
 
-4. 打开工程检查组件、菜单、参数和构建。首次若报告旧包源文件不存在，等待导入结束后关闭重开，仍有错误就回退。库、组和姿势的官方默认图标会显示为自有图标，设置菜单文字有所不同。主动留空和自定义图标保持原样。仅打开不会重写引用。编辑姿势名称等内容可能按旧版规则改变参数名，请同步修改各平台工程。
+4. 打开工程检查组件、菜单、参数和构建。若出现 CS2001，请先看下方的故障排查。库、组和姿势的官方默认图标会显示为自有图标，设置菜单文字有所不同。主动留空和自定义图标保持原样。仅打开不会重写引用。编辑姿势名称等内容可能按旧版规则改变参数名，请同步修改各平台工程。
 5. 完整回退时关闭 Unity，执行下面的命令。核对清单后输入 RESTORE。工具会再次备份当前工程，然后完整替换三个目录并逐项校验。只换回旧包会保留场景修改，旧版重新保存组件会丢失姿势库匹配用的标识，后续更新可能新增重复项。
 
 ~~~powershell
@@ -38,10 +38,14 @@ $backup = Read-Host '升级前备份编号'
 ./tools/migration/Snapshot.ps1 -Project $project -Restore $backup
 ~~~
 
+### 故障排查
+
+换包或回退后，如果 **CS2001** 指向已移除包中的源文件，请等导入完成，关闭并重新打开 Unity。若仍报同样的错，关闭 Unity，将工程副本中的 `Library/Bee` 缓存目录移到工程外，重新打开工程让 Unity 重建缓存。不要删除 `Assets` 或 `Packages`。如果错误持续，恢复升级前的备份。如果路径指向仍在使用的包，请先检查安装是否完整。
+
 ## 从动画建立姿势组
 
 1. 在 Avatar 下的对象上添加 AvatarPoseLibrary 组件，点击「初始化姿势库」。
-2. 把 Project 中的文件夹、动画、FBX 或展开后的片段拖到顶部。每个文件夹生成同名组，默认包含子目录。想分开管理时先勾选「子目录拆组」。也可以直接拖到某组追加。
+2. 把 Project 中的文件夹、动画、FBX 或展开后的片段拖到顶部。每个文件夹生成同名组，默认包含子目录。想分开管理时先勾选「按子文件夹建组」。也可以直接拖到某组追加。
 3. 在列表或网格里点击姿势，向下查看详情。可设置名称、前后动画、循环、速度、音频、追踪和菜单目标。要使用自己的图标，请关闭「自动图标」并指定图标。
 4. 在「组设置」调整组名、菜单、图标与顺序。库的「高级设置」包含参数、写入默认值和动画生成选项。同一个 Avatar 下同名库的全局开关会联动，参数标识覆盖和菜单目标独立保留。
 
