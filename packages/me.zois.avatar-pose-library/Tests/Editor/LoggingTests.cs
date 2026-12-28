@@ -95,10 +95,11 @@ namespace Zois.AvatarPoseLibrary.Tests
                 Assert.False(AplLog.Verbose);
                 var lib=go.AddComponent<AvatarPoseLibrary>();
                 lib.data=new AvatarPoseData{name="库 X",parameterOverride="参数 - 1",categories={
-                    new PoseCategory{name="分类 ☆",poses={new PoseEntry{name="姿势 #2",animationClip=clip}}}}};
+                    new PoseCategory{name="分类 ☆",poses={new PoseEntry{name="",animationClip=clip},new PoseEntry{name="姿势 #2",animationClip=clip}}}}};
                 string before=EditorJsonUtility.ToJson(lib);
                 AplLog.Verbose=true;
                 var report=AplLog.Report(lib);
+                StringAssert.DoesNotMatch(@"(?m)^[ \t]*\r?\n",report);
                 foreach(var name in new[]{go.name,clip.name,"库 X","参数 - 1","分类 ☆","姿势 #2"})
                     StringAssert.Contains(name,report);
                 Assert.AreEqual(before,EditorJsonUtility.ToJson(lib));

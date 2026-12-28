@@ -123,19 +123,19 @@ namespace com.hhotatea.avatar_pose_library.editor
             foreach (var g in data.categories)
             {
                 if (g == null) continue;
-                b.AppendLine(g.name);
+                if (!string.IsNullOrWhiteSpace(g.name)) b.AppendLine(g.name);
                 if (g.poses == null) continue;
                 foreach (var p in g.poses)
                 {
                     if (p == null) continue;
-                    b.AppendLine("  " + p.name);
+                    if (!string.IsNullOrWhiteSpace(p.name)) b.AppendLine("  " + p.name);
                     foreach (Object asset in new Object[]{p.animationClip,p.beforeAnimationClip,p.afterAnimationClip,p.audioClip,p.thumbnail,p.target})
                         if (asset) b.AppendLine("    " + asset.name + " " + AssetDatabase.GetAssetPath(asset));
                 }
             }
             if (avatar && avatar.expressionParameters)
                 foreach (var p in avatar.expressionParameters.parameters ?? Array.Empty<VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters.Parameter>())
-                    if (p != null) b.AppendLine(p.name);
+                    if (!string.IsNullOrWhiteSpace(p?.name)) b.AppendLine(p.name);
             try
             {
                 var copy = JsonUtility.FromJson<AvatarPoseData>(JsonUtility.ToJson(data));
@@ -149,7 +149,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                 }
             }
             catch (Exception ex) { Failure(ex,lib); }
-            foreach (var entry in Recent()) b.AppendLine(entry);
+            foreach (var entry in Recent()) b.AppendLine(entry.TrimEnd('\r', '\n'));
             return Shorten(b.ToString(), Directory.GetParent(Application.dataPath).FullName,
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         }
