@@ -109,17 +109,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                                 var matchAvatarWriteDefaults = d.writeDefaultType == WriteDefaultType.MatchAvatar;
                                 var placeholder = GetPlaceholderController();
 
-                                var maBase = result.AddComponent<ModularAvatarMergeAnimator>();
-                                ConfigureMergeAnimator(maBase, placeholder, VRCAvatarDescriptor.AnimLayerType.Base, matchAvatarWriteDefaults);
-
-                                var maAction = result.AddComponent<ModularAvatarMergeAnimator>();
-                                ConfigureMergeAnimator(maAction, placeholder, VRCAvatarDescriptor.AnimLayerType.Action, matchAvatarWriteDefaults);
-
-                                var maFx = result.AddComponent<ModularAvatarMergeAnimator>();
-                                ConfigureMergeAnimator(maFx, placeholder, VRCAvatarDescriptor.AnimLayerType.FX, matchAvatarWriteDefaults);
-
-                                var maTracking = result.AddComponent<ModularAvatarMergeAnimator>();
-                                ConfigureMergeAnimator(maTracking, placeholder, VRCAvatarDescriptor.AnimLayerType.Base, matchAvatarWriteDefaults);
+                                var (maBase, maAction, maFx, maTracking) = AddMergeAnimators(result, matchAvatarWriteDefaults, placeholder, placeholder, placeholder);
 
                                 result.transform.SetParent(go.transform);
 
@@ -154,17 +144,7 @@ namespace com.hhotatea.avatar_pose_library.editor
                             var matchAvatarWriteDefaults = d.writeDefaultType == WriteDefaultType.MatchAvatar;
                             var placeholder = GetPlaceholderController();
 
-                            var maBase = result.AddComponent<ModularAvatarMergeAnimator>();
-                            ConfigureMergeAnimator(maBase, placeholder, VRCAvatarDescriptor.AnimLayerType.Base, matchAvatarWriteDefaults);
-
-                            var maAction = result.AddComponent<ModularAvatarMergeAnimator>();
-                            ConfigureMergeAnimator(maAction, placeholder, VRCAvatarDescriptor.AnimLayerType.Action, matchAvatarWriteDefaults);
-
-                            var maFx = result.AddComponent<ModularAvatarMergeAnimator>();
-                            ConfigureMergeAnimator(maFx, placeholder, VRCAvatarDescriptor.AnimLayerType.FX, matchAvatarWriteDefaults);
-
-                            var maTracking = result.AddComponent<ModularAvatarMergeAnimator>();
-                            ConfigureMergeAnimator(maTracking, placeholder, VRCAvatarDescriptor.AnimLayerType.Base, matchAvatarWriteDefaults);
+                            var (maBase, maAction, maFx, maTracking) = AddMergeAnimators(result, matchAvatarWriteDefaults, placeholder, placeholder, placeholder);
 
                             result.transform.SetParent(go.transform);
 
@@ -326,18 +306,8 @@ namespace com.hhotatea.avatar_pose_library.editor
             var result = new GameObject();
             var matchAvatarWriteDefaults = data.writeDefaultType == WriteDefaultType.MatchAvatar;
 
-            var maBase = result.AddComponent<ModularAvatarMergeAnimator>();
-            ConfigureMergeAnimator(maBase, assets.locomotionLayer, VRCAvatarDescriptor.AnimLayerType.Base, matchAvatarWriteDefaults);
-
-            var maAction = result.AddComponent<ModularAvatarMergeAnimator>();
-            ConfigureMergeAnimator(maAction, assets.locomotionLayer, VRCAvatarDescriptor.AnimLayerType.Action, matchAvatarWriteDefaults);
-
-            var maFx = result.AddComponent<ModularAvatarMergeAnimator>();
             var fxAnimator = GetFxAnimatorForBuild(assets.paramLayer, data, root, clipCache);
-            ConfigureMergeAnimator(maFx, fxAnimator, VRCAvatarDescriptor.AnimLayerType.FX, matchAvatarWriteDefaults);
-
-            var maTracking = result.AddComponent<ModularAvatarMergeAnimator>();
-            ConfigureMergeAnimator(maTracking, assets.trackingLayer, VRCAvatarDescriptor.AnimLayerType.Base, matchAvatarWriteDefaults);
+            AddMergeAnimators(result, matchAvatarWriteDefaults, assets.locomotionLayer, fxAnimator, assets.trackingLayer);
 
             result.transform.SetParent(obj.transform);
         }
@@ -426,6 +396,24 @@ namespace com.hhotatea.avatar_pose_library.editor
             }
 
             return false;
+        }
+
+        private static (ModularAvatarMergeAnimator, ModularAvatarMergeAnimator,
+            ModularAvatarMergeAnimator, ModularAvatarMergeAnimator) AddMergeAnimators(
+            GameObject result, bool match, RuntimeAnimatorController locomotion,
+            RuntimeAnimatorController fx, RuntimeAnimatorController tracking)
+        {
+            ModularAvatarMergeAnimator Add(RuntimeAnimatorController controller, VRCAvatarDescriptor.AnimLayerType type)
+            {
+                var merge = result.AddComponent<ModularAvatarMergeAnimator>();
+                ConfigureMergeAnimator(merge, controller, type, match);
+                return merge;
+            }
+
+            return (Add(locomotion, VRCAvatarDescriptor.AnimLayerType.Base),
+                Add(locomotion, VRCAvatarDescriptor.AnimLayerType.Action),
+                Add(fx, VRCAvatarDescriptor.AnimLayerType.FX),
+                Add(tracking, VRCAvatarDescriptor.AnimLayerType.Base));
         }
 
         private static void ConfigureMergeAnimator(
