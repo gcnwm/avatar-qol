@@ -1,11 +1,13 @@
 {
   "name": "me.zois.avatar-pose-library",
   "displayName": "APL Next",
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.0",
   "unity": "2022.3",
   "description": "Build pose menus and preview pose groups for VRChat avatars.",
   "author": { "name": "zois" },
   "license": "MIT",
+  "documentationUrl": "https://vpm.zois.me/docs/avatar-pose-library/",
+  "changelogUrl": "https://vpm.zois.me/docs/avatar-pose-library/changelog/",
   "legacyPackages": ["com.hhotatea.avatar-pose-library"],
   "vpmDependencies": {
     "com.vrchat.avatars": ">=3.10.7 <4.0.0",
