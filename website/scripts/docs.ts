@@ -19,21 +19,34 @@ for (const lang of i18n.languages) {
     .replaceAll('{{listingUrl}}', listing.url));
 }
 
-const schema = z.strictObject({
-  date: z.iso.date(),
-  ...Object.fromEntries(i18n.languages.map(lang => [lang, z.string().trim().min(1)])),
-});
+const header = z.strictObject({ date: z.iso.date() });
 const history = JSON.parse(readFileSync('../versions.json', 'utf8'));
 for (const [id, versions] of Object.entries(history)) {
   const pkg = id.split('.').at(-1);
   const dir = 'content/changelog/' + pkg;
-  const entries = readdirSync(dir).filter(file => file.endsWith('.yaml')).map(file => {
-    const version = file.slice(0, -5);
+  const files = readdirSync(dir).filter(file => file.endsWith('.md'));
+  const entries = files.filter(file => valid(file.slice(0, -3))).map(file => {
+    const version = file.slice(0, -3);
     if (valid(version) !== version) throw new Error('Invalid release filename: ' + file);
-    const result = schema.safeParse(parse(readFileSync(dir + '/' + file, 'utf8')));
-    if (!result.success) throw new Error(file + ': ' + result.error.message);
-    return { version, data: result.data as Record<string, string> };
+    const raw = readFileSync(dir + '/' + file, 'utf8').replaceAll('\r\n', '\n');
+    const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
+    if (!match) throw new Error('Missing frontmatter: ' + file);
+    const { date } = header.parse(parse(match[1]));
+    const data: Record<string, string> = { date };
+    for (const lang of i18n.languages) {
+      const translated = version + '.' + lang + '.md';
+      const body = files.includes(translated) ? readFileSync(dir + '/' + translated, 'utf8') : match[2];
+      if (!body.trim()) throw new Error('Empty release notes: ' + version + ' ' + lang);
+      data[lang] = body.trim();
+    }
+    return { version, data };
   }).sort((a, b) => b.data.date.localeCompare(a.data.date) || rcompare(a.version, b.version));
+  for (const file of files) {
+    if (!entries.some(({ version }) => file === version + '.md' ||
+      i18n.languages.some(lang => lang !== i18n.defaultLanguage && file === version + '.' + lang + '.md'))) {
+      throw new Error('Invalid or orphaned release file: ' + file);
+    }
+  }
   for (const version of Object.keys(versions as object)) {
     if (!entries.some(entry => entry.version === version)) throw new Error('Missing changelog for ' + id + '@' + version);
   }
