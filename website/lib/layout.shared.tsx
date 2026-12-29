@@ -3,7 +3,7 @@ import { uiTranslations } from 'fumadocs-ui/i18n';
 import { zhCN } from '@fumadocs/language/zh-cn';
 import { ja } from '@fumadocs/language/ja';
 import { i18n } from './i18n';
-import { appName, gitConfig } from './shared';
+import { appName, docsRoute, gitConfig } from './shared';
 
 export const translations = i18n
   .translations()
@@ -31,7 +31,7 @@ export function baseOptions(locale: string): BaseLayoutProps {
           <span className="font-semibold">{appName}</span>
         </>
       ),
-      url: `/${locale}`,
+      url: `/${locale}${docsRoute}/`,
     },
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
   };

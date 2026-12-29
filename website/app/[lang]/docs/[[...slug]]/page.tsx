@@ -1,4 +1,4 @@
-import { source } from '@/lib/source';
+import { pageAlternates, source } from '@/lib/source';
 import {
   DocsBody,
   DocsDescription,
@@ -56,6 +56,7 @@ export async function generateMetadata(props: PageProps<'/[lang]/docs/[[...slug]
   if (!page) notFound();
 
   return {
+    alternates: pageAlternates(page),
     title: page.data.title,
     description: page.data.description,
     openGraph: {

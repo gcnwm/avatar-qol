@@ -1,5 +1,5 @@
 import { llms, loader } from 'fumadocs-core/source';
-import { docsRoute } from './shared';
+import { docsRoute, siteUrl } from './shared';
 import { i18n } from './i18n';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
@@ -35,3 +35,12 @@ ${await markdown(page)}`,
   // link to the files under `/llms.mdx`
   renderUrl: (item) => (/^\/.*\.(md|txt)$/.test(item.url) ? `/llms.mdx${item.url}` : item.url),
 });
+
+export function pageAlternates(page: ReturnType<typeof source.getPages>[number]) {
+  const languages = Object.fromEntries(i18n.languages.map(lang => {
+    const translated = source.getPage(page.slugs, lang);
+    if (!translated) throw new Error('Missing ' + lang + ' translation of ' + page.url);
+    return [lang, siteUrl + translated.url + '/'];
+  }));
+  return { canonical: siteUrl + page.url + '/', languages };
+}
