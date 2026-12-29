@@ -15,4 +15,4 @@ bun run start   # serve out/
 
 ## Release notes
 
-Add one `content/changelog/<package>/<version>.yaml` per release. Use an ISO UTC date and Markdown block strings for en, zh and ja. Use level-three headings inside entries. The localized index files supply page metadata. Restart dev after editing YAML. Build and type checks regenerate the ignored changelog pages. Link to versions with fragments such as `#v2.1.0`.
+Use `content/changelog/<package>/<version>.md` with an ISO UTC date in frontmatter and English Markdown. Optional `<version>.<locale>.md` files contain translated bodies only. Keep section headings at level three. Restart dev after editing notes. Build and type checks regenerate the ignored changelog pages. Link to versions with fragments such as `#v2.1.0`.
