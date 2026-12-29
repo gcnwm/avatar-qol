@@ -2,7 +2,8 @@
   "name": "website",
   "private": true,
   "scripts": {
-    "build": "bun scripts/docs.ts && next build",
+    "build": "bun scripts/docs.ts && next build && bun scripts/verify.ts",
+    "verify": "bun scripts/verify.ts",
     "dev": "bun scripts/docs.ts && next dev",
     "start": "bunx serve out",
     "types:check": "bun scripts/docs.ts && bun --bun next typegen && bun --bun tsc --noEmit"
