@@ -27,7 +27,7 @@ description: Package and release VPM packages in this repository. Use when gener
 
 Get owner approval before doing the following. Tests and packaging run locally; Vercel only builds the site.
 
-1. Add the version to `website/content/docs/<package>/changelog.mdx` and its `zh` and `ja` pages.
+1. Add website/content/changelog/<package>/<version>.yaml with the UTC date and Markdown in every language. Run bun run build in website to validate the export.
 2. Set the new version in `package.json` and run `tools/check.ps1 Full`. Copy the entry of the new version from `dist/index.json` to `versions.json`, and commit it without pushing.
 3. Create the signed tag, push the tag only, and create the GitHub Release with the verified ZIP.
 4. Run `tools/verify-downloads.ps1`. It downloads each released ZIP anonymously and checks its SHA-256.
