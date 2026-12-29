@@ -25,11 +25,24 @@ description: Package and release VPM packages in this repository. Use when gener
 
 ## Release
 
-Get owner approval before doing the following. Tests and packaging run locally; Vercel only builds the site.
+Use PowerShell 7 in the repository root with full history and fetched tags. Keep Unity closed for Full. Use the package ID or its alias from tools/checks. Run tools/test-release.ps1 after changes to the workflow.
 
-1. Use an English Markdown release file with a UTC date. Translations are optional. Run the website build to validate the export.
-2. Set the new version in `package.json` and run `tools/check.ps1 Full`. Copy the entry of the new version from `dist/index.json` to `versions.json`, and commit it without pushing.
-3. Create the signed tag, push the tag only, and create the GitHub Release with the verified ZIP.
-4. Run `tools/verify-downloads.ps1`. It downloads each released ZIP anonymously and checks its SHA-256.
-5. Check that `https://vpm.zois.me/index.json` lists the new version. Vercel builds the site from `main`, so push `versions.json` only after the ZIP is online.
-6. Verify installation and rollback again from the public listing.
+### Version policy
+
+- Use Conventional Commits on individual changes. Scope APL changes with apl. Package paths determine inclusion. First-parent merges supply PR links and the commits inside them supply summaries.
+- Breaking changes require major and compatibility review. Features require minor. Fixes, performance improvements and reverts suggest patch. Review reverts for their actual impact. Internal refactors, tests, documentation, style, chores, build and CI have no automatic bump.
+- Use alpha.1, beta.1 and rc.1 in order when needed. A prerelease uses changes since the last tag. Stable notes include changes since the last stable tag. A higher explicit bump is allowed. Omit build metadata.
+- Plan reads local Git history only. Status additionally uses GitHub and checks the recorded release download. Status verifies the local listing. Check the live listing separately after deployment.
+
+### Prepare a release PR
+
+1. Run tools/release.ps1 Plan -Package apl | Format-List *. Inspect Review explicitly, including nonconventional changes. No suggestion means no classified changes. Use -Bump minor or -Prerelease beta on Plan and Prepare as needed.
+2. Run tools/release.ps1 Prepare -Package apl on a clean release branch. It updates the manifest, creates the English Markdown file and runs Full. If notes need review, it stops with REVIEW_REQUIRED. Resolve the marked items in English, remove the marker and run tools/check.ps1 Full manually. Do not rerun Prepare over the edited files.
+3. Confirm the UTC date, version and user-facing wording. The Markdown body is shared with GitHub. Translations are optional. Run bun run build in website. Commit the manifest and release file together with a signed chore(release) commit. Get approval to push and merge the release PR. Keep versions.json unchanged.
+
+### Publish and list
+
+1. After explicit owner approval for the tag, push and release, check out the exact clean merge on origin/main. Run tools/release.ps1 Publish -Package apl -ApprovePublish. It repeats Full, records the checked artifact in dist, signs and pushes only the package tag, uploads a verified draft asset, publishes it and verifies the anonymous download. Preserve dist until listing finishes.
+2. After interruption inspect Status. Retry Publish on the same commit with approval and the original dist files. Restore missing receipts or ZIPs from the verified build. Stop on mismatches. Never replace an asset or move a tag.
+3. Create a listing branch at the tagged commit. Run tools/release.ps1 List -Package apl in the same checkout. This verifies the published notes, digest and download before writing versions.json. Run tools/verify-downloads.ps1 and the website build. Review the diff for exactly one new version. Commit and request approval to push and merge a separate listing PR.
+4. Verify the public feed from website/listing.json after deployment, then check installation, migration and rollback again from the public listing.

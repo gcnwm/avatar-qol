@@ -1,4 +1,4 @@
-import { valid } from 'semver';
+import { isReleaseFile } from './releases';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { i18n } from '../lib/i18n';
@@ -59,7 +59,7 @@ for (const path of paths) {
     }
     if (path.endsWith('/changelog/')) {
       assert(!markdown.includes('<ChangelogTimeline'), url);
-      const entries = readdirSync('content/changelog/' + path.split('/')[2]).filter(file => file.endsWith('.md') && valid(file.slice(0, -3)));
+      const entries = readdirSync('content/changelog/' + path.split('/')[2]).filter(isReleaseFile);
       assert.equal(html.match(/<time\b/g)?.length, entries.length, url);
       for (const file of entries) {
         const version = file.slice(0, -3);
