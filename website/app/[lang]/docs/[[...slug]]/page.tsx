@@ -19,6 +19,8 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
   if (!page) notFound();
 
   const { body: MDX, toc } = await page.data.load();
+  const isChangelog = page.slugs.at(-1) === 'changelog';
+  const sourcePath = isChangelog ? 'changelog/' + page.slugs[0] : 'docs/' + page.path;
   const markdownUrl = `/llms.mdx${page.url}.md`;
 
   return (
@@ -29,7 +31,7 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
         <MarkdownCopyButton markdownUrl={markdownUrl} />
         <ViewOptionsPopover
           markdownUrl={markdownUrl}
-          githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/website/content/docs/${encodeURI(page.path)}`}
+          githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/${isChangelog ? "tree" : "blob"}/${gitConfig.branch}/website/content/${encodeURI(sourcePath)}`}
         />
       </div>
       <DocsBody>

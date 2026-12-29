@@ -1,3 +1,4 @@
+import { ChangelogTimeline } from './changelog';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
 import { Step, Steps } from 'fumadocs-ui/components/steps';
@@ -5,6 +6,7 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
 export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
+    ChangelogTimeline,
     Step,
     Steps,
     ...components,

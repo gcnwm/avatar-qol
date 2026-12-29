@@ -12,3 +12,7 @@ bun run start   # serve out/
 - Pages: `content/docs/*.mdx` (English), `*.zh.mdx` and `*.ja.mdx`; order in `meta.json`, `meta.zh.json` and `meta.ja.json`. Bold labels must match `Editor/Defaults/*.apl.txt`.
 - Addresses without a language, such as `/docs/avatar-pose-library/`, go to the language of the browser. Released `package.json` files link to them, so keep them working.
 - `/index.json` is the VPM listing, built from `../versions.json`.
+
+## Release notes
+
+Use `content/changelog/<package>/<version>.md` with an ISO UTC date in frontmatter and English Markdown. Optional `<version>.<locale>.md` files contain translated bodies only. Keep section headings at level three. Restart dev after editing notes. Build and type checks regenerate the ignored changelog pages. Link to versions with fragments such as `#v2.1.0`.

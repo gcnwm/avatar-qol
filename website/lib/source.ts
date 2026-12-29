@@ -21,10 +21,17 @@ export const source = loader(docs.toFumadocsSource(), {
   plugins: [],
 });
 
+async function markdown(page: ReturnType<typeof source.getPages>[number]) {
+  const text = await page.data.getText('processed');
+  if (page.slugs.at(-1) !== 'changelog') return text;
+  // Omit timeline layout and legacy fragment targets from the copyable document.
+  return text.replace(/^<\/?(?:ChangelogTimeline|section|span)\b[^>]*>\s*/gm, '').trim();
+}
+
 export const docsLlms = llms(source, {
   renderPage: async (page) => `# ${page.data.title} (${page.url})
 
-${await page.data.getText('processed')}`,
+${await markdown(page)}`,
   // link to the files under `/llms.mdx`
   renderUrl: (item) => (/^\/.*\.(md|txt)$/.test(item.url) ? `/llms.mdx${item.url}` : item.url),
 });
