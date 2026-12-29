@@ -16,3 +16,7 @@ bun run start   # serve out/
 ## Release notes
 
 Add one `content/changelog/<package>/<version>.yaml` per release. Use an ISO UTC date and Markdown block strings for en, zh and ja. Use level-three headings inside entries. The localized index files supply page metadata. Restart dev after editing YAML. Build and type checks regenerate the ignored changelog pages. Link to versions with fragments such as `#v2.1.0`.
+
+## Verification
+
+`bun run build` checks the generated site. Use `bun run verify` to recheck an existing export against translations, links, metadata, search, Markdown and VPM history.
