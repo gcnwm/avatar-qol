@@ -20,7 +20,7 @@ export default async function Page(props: PageProps<'/[lang]/docs/[[...slug]]'>)
 
   const { body: MDX, toc } = await page.data.load();
   const isChangelog = page.slugs.at(-1) === 'changelog';
-  const sourcePath = isChangelog ? 'changelog/' + page.slugs[0] : 'docs/' + page.path;
+  const sourcePath = isChangelog ? 'changelog/' + page.slugs[0] : page.slugs.length ? 'docs/' + page.path : page.path + '.template';
   const markdownUrl = `/llms.mdx${page.url}.md`;
 
   return (

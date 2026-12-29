@@ -1,8 +1,23 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import listing from '../listing.json';
+import { i18n } from '../lib/i18n';
+
 import { parse } from 'yaml';
 import { rcompare, valid } from 'semver';
 import { z } from 'zod';
-import { i18n } from '../lib/i18n';
+
+function pageSuffix(lang: string) {
+  return (lang === i18n.defaultLanguage ? '' : '.' + lang) + '.mdx';
+}
+
+const addRepo = 'vcc://vpm/addRepo?url=' + encodeURIComponent(listing.url);
+for (const lang of i18n.languages) {
+  const suffix = pageSuffix(lang);
+  const template = readFileSync('content/index' + suffix + '.template', 'utf8');
+  writeFileSync('content/docs/index' + suffix, template
+    .replaceAll('{{addRepo}}', addRepo)
+    .replaceAll('{{listingUrl}}', listing.url));
+}
 
 const header = z.strictObject({ date: z.iso.date() });
 const history = JSON.parse(readFileSync('../versions.json', 'utf8'));
@@ -39,7 +54,7 @@ for (const [id, versions] of Object.entries(history)) {
   // Compile each locale through the normal docs pipeline so search and Markdown use identical text.
   const releases = entries.map(({ version, data }) => ({ version, date: data.date }));
   for (const lang of i18n.languages) {
-    const suffix = (lang === i18n.defaultLanguage ? '' : '.' + lang) + '.mdx';
+    const suffix = pageSuffix(lang);
     const header = readFileSync(dir + '/index' + suffix, 'utf8').trim();
     const sections = entries.map(({ version, data }) => {
       const legacy = ['2.0.0', '2.1.0'].includes(version)
