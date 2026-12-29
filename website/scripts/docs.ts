@@ -3,7 +3,8 @@ import listing from '../listing.json';
 import { i18n } from '../lib/i18n';
 
 import { parse } from 'yaml';
-import { rcompare, valid } from 'semver';
+import { isReleaseFile } from './releases';
+import { rcompare } from 'semver';
 import { z } from 'zod';
 
 function pageSuffix(lang: string) {
@@ -25,9 +26,8 @@ for (const [id, versions] of Object.entries(history)) {
   const pkg = id.split('.').at(-1);
   const dir = 'content/changelog/' + pkg;
   const files = readdirSync(dir).filter(file => file.endsWith('.md'));
-  const entries = files.filter(file => valid(file.slice(0, -3))).map(file => {
+  const entries = files.filter(isReleaseFile).map(file => {
     const version = file.slice(0, -3);
-    if (valid(version) !== version) throw new Error('Invalid release filename: ' + file);
     const raw = readFileSync(dir + '/' + file, 'utf8').replaceAll('\r\n', '\n');
     const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
     if (!match) throw new Error('Missing frontmatter: ' + file);
@@ -36,7 +36,7 @@ for (const [id, versions] of Object.entries(history)) {
     for (const lang of i18n.languages) {
       const translated = version + '.' + lang + '.md';
       const body = files.includes(translated) ? readFileSync(dir + '/' + translated, 'utf8') : match[2];
-      if (!body.trim()) throw new Error('Empty release notes: ' + version + ' ' + lang);
+      if (!body.trim() || body.includes('REVIEW_REQUIRED')) throw new Error('Incomplete release notes: ' + version + ' ' + lang);
       data[lang] = body.trim();
     }
     return { version, data };

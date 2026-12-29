@@ -1,4 +1,5 @@
 {
+  "alias": "apl",
   "tagPrefix": "avatar-pose-library",
   "required": [
     "Editor/Defaults/Library.asset",

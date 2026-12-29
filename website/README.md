@@ -15,7 +15,7 @@ bun run start   # serve out/
 
 ## Release notes
 
-Use `content/changelog/<package>/<version>.md` with an ISO UTC date in frontmatter and English Markdown. Optional `<version>.<locale>.md` files contain translated bodies only. Keep section headings at level three. Restart dev after editing notes. Build and type checks regenerate the ignored changelog pages. Link to versions with fragments such as `#v2.1.0`.
+The command `tools/release.ps1 Prepare` generates `content/changelog/<package>/<version>.md` with an ISO UTC date in frontmatter and English Markdown. Optional `<version>.<locale>.md` files contain translated bodies only. Keep section headings at level three. Restart dev after editing notes. Build and type checks regenerate the ignored changelog pages. Link to versions with fragments such as `#v2.1.0`.
 
 ## Verification
 
