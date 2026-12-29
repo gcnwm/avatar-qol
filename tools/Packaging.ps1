@@ -99,11 +99,8 @@ foreach ($folder in $folders) {
     $packages[$id].versions[$v] = $pkg
     Get-FileHash $zip
 }
-[ordered]@{
-    name = 'zois VPM'
-    id = 'me.zois.vpm'
-    url = 'https://vpm.zois.me/index.json'
-    packages = $packages
-} | ConvertTo-Json -Depth 14 | Set-Content "$out/index.json" -Encoding utf8NoBOM
+$listing = Get-Content "$root/website/listing.json" -Raw | ConvertFrom-Json -AsHashtable
+$listing.packages = $packages
+$listing | ConvertTo-Json -Depth 14 | Set-Content "$out/index.json" -Encoding utf8NoBOM
 
 }

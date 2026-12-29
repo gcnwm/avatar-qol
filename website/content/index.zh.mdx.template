@@ -12,17 +12,17 @@ zois VPM 分发用于 VRChat 角色的 Unity 编辑器工具。
 ## ALCOM 与 VCC
 
 <Cards>
-  <Card title="添加到 ALCOM 或 VCC" href="vcc://vpm/addRepo?url=https%3A%2F%2Fvpm.zois.me%2Findex.json" description="打开应用并请求确认" />
+  <Card title="添加到 ALCOM 或 VCC" href="{{addRepo}}" description="打开应用并请求确认" />
 </Cards>
 
 如果链接没有打开应用，请手动添加此仓库地址：
 
 ```text
-https://vpm.zois.me/index.json
+{{listingUrl}}
 ```
 
 ## vrc-get
 
 ```bash
-vrc-get repo add https://vpm.zois.me/index.json
+vrc-get repo add {{listingUrl}}
 ```

@@ -12,17 +12,17 @@ zois VPM distributes Unity editor tools for VRChat avatars.
 ## ALCOM and VCC
 
 <Cards>
-  <Card title="Add to ALCOM or VCC" href="vcc://vpm/addRepo?url=https%3A%2F%2Fvpm.zois.me%2Findex.json" description="Opens the app and asks for confirmation" />
+  <Card title="Add to ALCOM or VCC" href="{{addRepo}}" description="Opens the app and asks for confirmation" />
 </Cards>
 
 If the link does not open the app, add this URL as a repository by hand:
 
 ```text
-https://vpm.zois.me/index.json
+{{listingUrl}}
 ```
 
 ## vrc-get
 
 ```bash
-vrc-get repo add https://vpm.zois.me/index.json
+vrc-get repo add {{listingUrl}}
 ```

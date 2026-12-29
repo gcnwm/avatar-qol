@@ -30,3 +30,4 @@ next-env.d.ts
 /.cache
 
 /content/docs/*/changelog*.mdx
+/content/docs/index*.mdx

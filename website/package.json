@@ -2,10 +2,10 @@
   "name": "website",
   "private": true,
   "scripts": {
-    "build": "bun scripts/changelog.ts && next build",
-    "dev": "bun scripts/changelog.ts && next dev",
+    "build": "bun scripts/docs.ts && next build",
+    "dev": "bun scripts/docs.ts && next dev",
     "start": "bunx serve out",
-    "types:check": "bun scripts/changelog.ts && bun --bun next typegen && bun --bun tsc --noEmit"
+    "types:check": "bun scripts/docs.ts && bun --bun next typegen && bun --bun tsc --noEmit"
   },
   "dependencies": {
     "@fumadocs/changelog": "0.1.0",

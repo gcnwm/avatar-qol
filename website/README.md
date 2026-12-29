@@ -11,7 +11,7 @@ bun run start   # serve out/
 
 - Pages: `content/docs/*.mdx` (English), `*.zh.mdx` and `*.ja.mdx`; order in `meta.json`, `meta.zh.json` and `meta.ja.json`. Bold labels must match `Editor/Defaults/*.apl.txt`.
 - Addresses without a language, such as `/docs/avatar-pose-library/`, go to the language of the browser. Released `package.json` files link to them, so keep them working.
-- `/index.json` is the VPM listing, built from `../versions.json`.
+- `/index.json` is the VPM listing, built from `listing.json` and `../versions.json`. Packaging reads the same metadata. Edit `content/index*.mdx.template` for installation pages. The build expands both repository placeholders before indexing.
 
 ## Release notes
 

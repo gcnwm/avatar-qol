@@ -1,6 +1,7 @@
+import listing from '@/listing.json';
 import { createGetUrl } from 'fumadocs-core/source';
 
-export const appName = 'zois VPM';
+export const appName = listing.name;
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
 
@@ -10,8 +11,8 @@ export const gitConfig = {
   branch: 'main',
 };
 
-export const siteUrl = 'https://vpm.zois.me';
-export const listingUrl = `${siteUrl}/index.json`;
+export const siteUrl = new URL(listing.url).origin;
+export const listingUrl = listing.url;
 
 const getImageUrl = createGetUrl(docsImageRoute);
 
