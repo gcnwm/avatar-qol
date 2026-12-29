@@ -1,0 +1,42 @@
+name: Feature or enhancement / 功能与优化建议
+description: Propose a new feature, optimization, or improvement. / 提出新功能、性能优化或改进方案。
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package / 包
+      options:
+        - "APL Next (me.zois.avatar-pose-library)"
+        - "Website / Docs"
+        - "Tooling / Scripts"
+        - "Other"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal / 问题或目标
+      description: What user-facing problem this solves or what outcome you want, and why it matters. / 要解决什么问题或达成什么结果，以及为什么重要。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal and constraints / 方案与约束
+      description: Proposed approach, phased plan, compatibility constraints, and non-goals. / 建议做法、分阶段计划、兼容约束与不做范围。
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria / 验收标准
+      description: Verifiable checklist of tests, benchmarks, or checks that define done. / 可核对的测试、基准或检查清单。
+      placeholder: |
+        - [ ] Unit/runtime test passes for ...
+        - [ ] Benchmark shows improvement on ...
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Environment and verification notes / 环境与验证说明
+      description: Target platforms, third-party plugins (e.g., AAO, GoGo Loco, VRCFury), or in-game VRChat checks needed. / 目标平台、第三方插件或需要真机 VRChat 验证的场景。
